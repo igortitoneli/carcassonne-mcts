@@ -149,9 +149,10 @@ def table_vsrandom():
 
 
 # --------------------------------------------------------- confrontos diretos
-H2H = [("MCTS x Star2.5", "MCTS", "Star2.5 ($d{=}3$)"),
-       ("MCTS-RAVE x Star2.5", "MCTS-RAVE", "Star2.5 ($d{=}3$)"),
-       ("MCTS x MCTS-RAVE", "MCTS", "MCTS-RAVE")]
+H2H = [("MCTS x Star2.5", "MCTS", "Star2.5 ($d{=}2$)"),
+       ("MCTS-RAVE x Star2.5", "MCTS-RAVE", "Star2.5 ($d{=}2$)"),
+       ("MCTS x MCTS-RAVE", "MCTS", "MCTS-RAVE"),
+       ("MCTS x Star2.5-d3", "MCTS", "Star2.5 ($d{\\le}3$)")]
 
 
 def table_h2h():
@@ -186,13 +187,16 @@ def table_h2h():
                           np.mean([r["twm_b"] / (r["turns"] / 2) for r in rs])),
                   "time_move": (per_move(rs, "time_a"), per_move(rs, "time_b")),
                   "iters": (np.mean([r["iters_a"] for r in rs]), np.mean([r["iters_b"] for r in rs])),
-                  "score": (np.mean([r["score_a"] for r in rs]), np.mean([r["score_b"] for r in rs]))}
+                  "score": (np.mean([r["score_a"] for r in rs]), np.mean([r["score_b"] for r in rs])),
+                  "full_depth_b": (np.mean([r["full_depth_b"] for r in rs]) if rs[0].get("full_depth_b") is not None else None),
+                  "pair_sd": float(np.std(pr, ddof=1))}
         o = out[g]
         lines.append(
             f"{na} $\\times$ {nb} & {len(rs)} & {w1}/{len(first)} & {w2}/{len(second)} & "
             f"{w}/{l_}/{d} & ${fmt(m1)}$ / ${fmt(m2)}$ & {fmt_p(p)} & {fmt_p(pw)} \\\\")
+        short = lambda x: x.replace("MCTS-RAVE", "RAVE").replace("Star2.5", "Star")
         lines2.append(
-            f"{na} $\\times$ {nb} & {fmt(o['score'][0],1)} / {fmt(o['score'][1],1)} & "
+            f"{short(na)} $\\times$ {short(nb)} & {fmt(o['score'][0],1)} / {fmt(o['score'][1],1)} & "
             f"{fmt(o['meeples'][0],1)} / {fmt(o['meeples'][1],1)} & "
             f"{fmt(100*o['twm'][0],0)} / {fmt(100*o['twm'][1],0)} & "
             f"{fmt(o['time_move'][0],1)} / {fmt(o['time_move'][1],1)} \\\\")
@@ -337,8 +341,7 @@ def table_sims():
         it = np.mean([r["iters_a"] for r in rs])
         out[s] = {"n": len(rs), "w": w, "l": l_, "d": d, "reward": m, "ci": h, "iters": it,
                   "time_move": per_move(rs, "time_a")}
-        lines.append(f"$s={s}$ & {fmt(it,0)} & {w}/{l_}/{d} & ${fmt(m)} \\pm {fmt(h)}$ & "
-                     f"{fmt(per_move(rs, 'time_a'),2)} \\\\")
+        lines.append(f"$s={s}$ & {fmt(it,0)} & {w}/{l_}/{d} & ${fmt(m)} \\pm {fmt(h)}$ \\\\")
     SUMMARY["sims"] = out
     groups = [pairs([r for r in rows if r["group"] == f"s={s}"]) for s in ss]
     SUMMARY["sims_kruskal_p"] = float(stats.kruskal(*groups).pvalue)

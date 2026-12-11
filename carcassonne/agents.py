@@ -69,6 +69,10 @@ class GreedyAgent:
 
 
 # -------------------------------------------------------------------- Star2.5
+class _SearchAborted(Exception):
+    pass
+
+
 class Star25Agent:
     """*-minimax (Ballard, 1983) com poda Star1 nos nós de acaso e fase de
     sondagem Star2.5 (sonda as `probe` primeiras jogadas de cada sucessor).
@@ -80,30 +84,58 @@ class Star25Agent:
 
     name = "Star2.5"
 
-    def __init__(self, depth=2, probe=1, L=-100.0, U=100.0, seed=None):
+    def __init__(self, depth=2, probe=1, L=-100.0, U=100.0, node_limit=None, seed=None):
         self.depth = depth
         self.probe = probe
         self.L = L
         self.U = U
+        self.node_limit = node_limit
         self.rng = random.Random(seed)
         self.nodes = 0
+        self.last_stats = {}
 
     def _eval(self, g):
         self.nodes += 1
+        if self.limit is not None and self.nodes > self.limit:
+            raise _SearchAborted
         v = g.reward(self.me)
         return self.L if v < self.L else self.U if v > self.U else v
 
-    def act(self, g):
-        self.me = g.player
-        self.nodes = 0
+    def _search(self, g, depth):
         alpha = self.L - 1
         best = None
         for a in ordered_actions(g):
             h = g.copy()
             h.play(a)
-            v = self._chance(h, self.depth - 1, alpha, self.U + 1)
+            v = self._chance(h, depth - 1, alpha, self.U + 1)
             if best is None or v > alpha:
                 alpha, best = v, a
+        return best
+
+    def act(self, g):
+        """Sem node_limit: busca direto na profundidade `depth`. Com node_limit:
+        aprofundamento iterativo; a profundidade d-1 é sempre concluída e a d é
+        abandonada se passar de node_limit avaliações (joga-se a de d-1)."""
+        self.me = g.player
+        self.nodes = 0
+        t0 = time.perf_counter()
+        if self.node_limit is None or self.depth <= 2:
+            self.limit = None
+            best = self._search(g, self.depth)
+            reached = self.depth
+        else:
+            self.limit = None
+            best = self._search(g, self.depth - 1)
+            reached = self.depth - 1
+            self.limit = self.nodes + self.node_limit
+            try:
+                best = self._search(g, self.depth)
+                reached = self.depth
+            except _SearchAborted:
+                pass
+        self.last_stats = {"nodes": self.nodes, "depth_reached": reached,
+                           "full_depth": 1 if reached == self.depth else 0,
+                           "time": time.perf_counter() - t0}
         return best
 
     # nó de decisão (max se for o agente, min se for o oponente)

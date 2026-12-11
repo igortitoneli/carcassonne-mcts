@@ -76,6 +76,8 @@ def game_job(job):
         "twm_a": r["turns_with_meeple"][ia],
         "twm_b": r["turns_with_meeple"][1 - ia],
         "turns": r["turns"],
+        "full_depth_a": r["full_depth"][ia],
+        "full_depth_b": r["full_depth"][1 - ia],
         "wall": time.time() - t0,
     })
     if job.get("trace"):
@@ -121,7 +123,8 @@ def mirrored(group, a, b, n_decks, seed0, cost=1, trace=False):
 RND = {"kind": "random", "label": "Aleatorio"}
 GREEDY = {"kind": "greedy", "label": "Guloso"}
 STAR2 = {"kind": "star", "depth": 2, "probe": 1, "label": "Star2.5-d2"}
-STAR3 = {"kind": "star", "depth": 3, "probe": 1, "label": "Star2.5-d3"}
+# profundidade 3 com aprofundamento iterativo: d=2 sempre, d=3 até 10^6 avaliações
+STAR3 = {"kind": "star", "depth": 3, "probe": 1, "node_limit": 1_000_000, "label": "Star2.5-d3"}
 
 
 def mcts(budget, C=3.0, s=1, scale=1.0, lab=None):
@@ -143,7 +146,7 @@ def exp_jobs(name):
     if name == "vsrandom":
         jobs = []
         for spec, cost, n in ((mcts(MAIN_BUDGET, lab="MCTS"), 3, 30), (rave(MAIN_BUDGET, lab="MCTS-RAVE"), 3, 30),
-                              (STAR3, 5, 20), (STAR2, 1, 50), (GREEDY, 1, 50)):
+                              (STAR2, 1, 50), (GREEDY, 1, 50)):
             for d in range(n):
                 # agente como 2o jogador, como na Tab. IV do artigo
                 jobs.append({"group": label(spec), "a": spec, "b": RND, "deck_seed": 1000 + d,
@@ -151,10 +154,11 @@ def exp_jobs(name):
         return jobs
     if name == "headtohead":
         jobs = []
-        jobs += mirrored("MCTS x Star2.5", mcts(MAIN_BUDGET, lab="MCTS"), STAR3, 20, 2000, cost=8, trace=True)
-        jobs += mirrored("MCTS-RAVE x Star2.5", rave(MAIN_BUDGET, lab="MCTS-RAVE"), STAR3, 20, 2000, cost=8, trace=True)
+        jobs += mirrored("MCTS x Star2.5", mcts(MAIN_BUDGET, lab="MCTS"), STAR2, 30, 2000, cost=3, trace=True)
+        jobs += mirrored("MCTS-RAVE x Star2.5", rave(MAIN_BUDGET, lab="MCTS-RAVE"), STAR2, 30, 2000, cost=3, trace=True)
         jobs += mirrored("MCTS x MCTS-RAVE", mcts(MAIN_BUDGET, lab="MCTS"), rave(MAIN_BUDGET, lab="MCTS-RAVE"),
                          30, 3000, cost=6, trace=True)
+        jobs += mirrored("MCTS x Star2.5-d3", mcts(MAIN_BUDGET, lab="MCTS"), STAR3, 10, 2500, cost=20, trace=True)
         return jobs
     if name == "budget":
         jobs = []

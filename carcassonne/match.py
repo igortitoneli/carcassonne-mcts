@@ -15,6 +15,7 @@ def play_game(agents, deck, trace=False):
     i = 0
     times = [0.0, 0.0]
     iters = [[], []]
+    full = [[], []]
     traj = []
     while i < len(deck):
         tid = deck[i]
@@ -30,6 +31,8 @@ def play_game(agents, deck, trace=False):
         st = getattr(agents[p], "last_stats", None)
         if st:
             iters[p].append(st.get("iters", 0))
+            if "full_depth" in st:
+                full[p].append(st["full_depth"])
         g.play(a)
         if trace:
             traj.append(g.virtual_scores())
@@ -42,6 +45,7 @@ def play_game(agents, deck, trace=False):
         "meeples_placed": g.meeples_placed,
         "turns_with_meeple": g.turns_with_meeple,
         "iters": [sum(x) / len(x) if x else 0 for x in iters],
+        "full_depth": [sum(x) / len(x) if x else None for x in full],
         "traj": traj,
     }
 
