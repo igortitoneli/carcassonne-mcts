@@ -1,0 +1,275 @@
+\section{Introdução}
+\label{sec:intro}
+
+Jogos de tabuleiro são um laboratório clássico para técnicas de busca: o
+espaço de estados é bem definido, as regras são exatas e a qualidade de uma
+solução pode ser medida jogando partidas~\cite{russell2021}. Quando o jogo é
+grande demais para ser enumerado, como no Go, a busca sistemática dá lugar à
+busca por amostragem, cujo principal representante é o \textit{Monte Carlo
+Tree Search} (MCTS)~\cite{browne2012}.
+
+Este trabalho analisa o artigo de Ameneyro, Galván e
+Kuri-Morales~\cite{ameneyro2020}, que aplica o MCTS e sua variante MCTS-RAVE ao
+jogo de tabuleiro Carcassonne e os compara com o Star2.5, um algoritmo da família
+*-minimax~\cite{ballard1983}. O artigo conclui que, quando nenhum agente usa
+conhecimento de domínio, os agentes MCTS vencem o Star2.5 com folga e descobrem
+estratégias de longo prazo.
+
+O artigo é usado aqui como estudo de caso, e não apenas resumido. Além de
+reconstruir o problema, o espaço de busca e a forma como a técnica foi aplicada,
+o grupo \textbf{reimplementou o jogo completo e todos os agentes} e realizou
+experimentos próprios para responder a perguntas que o artigo deixa em aberto:
+(i) os resultados se reproduzem numa implementação independente?
+(ii) quanto custa, em simulações e em tempo, a vantagem do MCTS?
+(iii) quão sensível ele é à constante de exploração $C$ e ao número de simulações
+por expansão $s$, que o artigo fixou sem estudar?
+(iv) quão variável é a jogada recomendada entre execuções?
+(v) as diferenças relatadas são estatisticamente significativas?
+
+O texto está organizado assim: a \cref{sec:problema} formula o problema e o
+espaço de busca; a \cref{sec:tecnicas} descreve as técnicas; a
+\cref{sec:artigo} mostra como o artigo as aplicou e o que obteve; a
+\cref{sec:impl} descreve nossa reimplementação; as \cref{sec:metodo,sec:resultados}
+trazem os experimentos; a \cref{sec:discussao} faz a análise crítica e a
+\cref{sec:conclusao} conclui.
+
+% ---------------------------------------------------------------------------
+\section{O problema e o espaço de busca}
+\label{sec:problema}
+
+\subsection{O jogo}
+Carcassonne é um jogo de colocação de peças para 2 a 5 jogadores; aqui, como no
+artigo, são 2. A versão base tem 72 peças quadradas: uma peça inicial já está na
+mesa e as outras 71 são sorteadas uma a uma. Cada peça tem nas bordas trechos de
+\textbf{cidade}, \textbf{estrada} ou \textbf{campo}, e algumas têm um
+\textbf{mosteiro}. Na sua vez, o jogador sorteia uma peça, a coloca encostada em
+outra de modo que todas as bordas vizinhas casem, e pode pôr um dos seus 7
+\textit{meeples} numa característica (\textit{feature}) da peça recém-colocada, desde
+que a característica conectada ainda não tenha \textit{meeple}. Uma cidade,
+estrada ou mosteiro completo pontua para quem tem mais \textit{meeples} nele, e
+os \textit{meeples} voltam ao dono. Os campos só pontuam no fim, 3 pontos por
+cidade completa adjacente, e por isso prendem o \textit{meeple} até o fim do jogo.
+
+\subsection{Formulação como problema de busca}
+O objetivo é construir um agente que, a cada turno, escolha onde colocar a peça
+sorteada e se coloca, e onde, um \textit{meeple}, de modo a maximizar as chances
+de vencer \orig{§I, §II-A}. Formalmente:
+\begin{itemize}
+\item \textbf{estado}: tabuleiro, peças restantes, \textit{meeples} disponíveis,
+pontuações e a peça na mão do jogador da vez;
+\item \textbf{ações}: todos os pares (posição, rotação) legais da peça, combinados
+com as opções de \textit{meeple}, incluindo não colocar nenhum;
+\item \textbf{transição}: determinística após a ação, seguida de um evento aleatório,
+o sorteio da próxima peça, com probabilidade proporcional às peças restantes;
+\item \textbf{fim}: quando as peças acabam; a profundidade é fixa, 71 jogadas.
+\end{itemize}
+O espaço de busca é, portanto, uma árvore *-minimax regular \orig{§II-D, Fig.~2}:
+nós de decisão do jogador, nós de acaso para o sorteio e nós de decisão do
+oponente se alternam. Heyden~\cite{heyden2009} estimou cerca de $5\cdot10^{40}$
+estados e uma árvore de jogo de cerca de $8{,}8\cdot10^{194}$ nós. Medimos em nossa
+implementação o fator de ramificação dos nós de decisão (\cref{fig:branching}):
+em média 38,8 ações legais por jogada (mediana 35, percentil 90 igual a 63,
+máximo 316), das quais 27,1 posições da peça em média. O número de ações cresce
+com o tabuleiro e com os \textit{meeples} disponíveis; uma árvore completa de
+profundidade 3 já tem da ordem de $40\times24\times40 \approx 4\cdot10^4$ folhas
+(com 24 tipos de peça nos nós de acaso), e de profundidade 5, cerca de $4\cdot10^7$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/branching.pdf}
+\caption{Número de ações legais por jogada em 200 partidas aleatórias
+(média e faixa entre os percentis 10 e 90). A linha laranja conta só as posições
+da peça; a azul inclui as opções de \textit{meeple}. A queda após a jogada 20 vem de os jogadores aleatórios esgotarem seus \textit{meeples}.}
+\label{fig:branching}
+\end{figure}
+
+\subsection{O que é uma solução e como avaliá-la}
+Por ser um jogo, a solução tem dois níveis: em cada turno, uma \textbf{decisão}
+(a jogada recomendada); ao longo da partida, uma \textbf{política}, cuja
+qualidade só pode ser medida jogando contra oponentes. Todos os agentes usam a
+mesma função objetivo \orig{Eq.~4}, a diferença entre as \textbf{pontuações
+virtuais} do jogador $p_1$ e do oponente $p_2$ no estado $i$:
+\begin{equation}
+\label{eq:reward}
+r_{p_1} = v_{p_1,i} - v_{p_2,i},
+\end{equation}
+onde a pontuação virtual é a que o jogador teria se o jogo acabasse naquele estado
+(no fim, coincide com a final). Os autores justificam a escolha
+\orig{§III, Tab.~I}: maximizar só a própria pontuação engana, pois 120 a 90 não é
+melhor que 70 a 40, e usar só vitória/empate/derrota deixa o agente cego para
+aumentar a vantagem ou reduzir a desvantagem. Entre agentes, um é melhor que outro
+se vence mais e por maior diferença no confronto direto.
+
+% ---------------------------------------------------------------------------
+\section{As técnicas de busca}
+\label{sec:tecnicas}
+
+\subsection{Monte Carlo Tree Search e UCT}
+O MCTS não enumera a árvore: ele a constrói de forma incremental e assimétrica,
+repetindo quatro etapas até esgotar o orçamento \orig{§II-B}~\cite{browne2012}:
+\textbf{seleção} (desce da raiz escolhendo filhos pela política de árvore),
+\textbf{expansão} (acrescenta um filho ainda não testado),
+\textbf{simulação} (joga a partida até o fim com uma política padrão, aqui
+aleatória) e \textbf{retropropagação} (atualiza visitas e recompensas do caminho).
+A política de árvore é o UCT, o UCB1~\cite{auer2002} aplicado a
+árvores~\cite{kocsis2006} \orig{Eq.~1}:
+\begin{equation}
+\label{eq:uct}
+\mathrm{UCT}_j = \frac{r_j}{n_j} + C\sqrt{\frac{\ln n_i}{n_j}},
+\end{equation}
+onde $n_j$ e $r_j$ são as visitas e a recompensa acumulada do filho $j$, $n_i$
+as visitas do pai e $C$ a constante de exploração. O primeiro termo favorece
+jogadas que já deram bons resultados (\textbf{explotação}); o segundo, as pouco
+visitadas (\textbf{exploração}). Ao fim, joga-se o filho da raiz mais visitado.
+
+\subsection{MCTS-RAVE}
+O RAVE~\cite{gelly2011} acelera o aprendizado com a heurística
+\textit{all-moves-as-first} (AMAF): uma jogada que aparece mais tarde na simulação
+tem seu valor estimado como se tivesse sido feita agora \orig{Eqs.~2--3}:
+\begin{gather}
+\label{eq:rave}
+\mathrm{UCT}_{\mathrm{RAVE}} = (1-\beta_j)\frac{r_j}{n_j} + \beta_j\frac{\tilde r_j}{\tilde n_j}
+ + C\sqrt{\frac{\ln n_i}{n_j}},\\
+\label{eq:beta}
+\beta_j = \frac{\tilde n_j}{n_j + \tilde n_j + 4\,n_j\,\tilde n_j\,b^2},
+\end{gather}
+onde $\tilde n_j, \tilde r_j$ são as estatísticas AMAF e $b$ é o \textit{RAVE bias}.
+Com poucas visitas, $\beta_j\approx1$ e domina a estimativa AMAF; com muitas,
+$\beta_j\to0$ e volta-se ao UCT.
+
+\subsection{*-minimax e Star2.5}
+O expectimax estende o minimax com nós de acaso, cujo valor é a média ponderada
+dos filhos. A família *-minimax de Ballard~\cite{ballard1983} acrescenta poda:
+o Star1 usa limites teóricos $[L,U]$ da avaliação para cortar um nó de acaso
+quando nem o melhor caso dos filhos restantes muda a decisão; o Star2 faz antes
+uma fase de \textbf{sondagem}, avaliando só a primeira jogada de cada sucessor
+para obter limites baratos; o Star2.5 sonda as $f$ primeiras
+jogadas~\cite{hauk2006}. A poda é \textbf{exata}: devolve o mesmo valor que o
+expectimax na profundidade dada, só que mais rápido, e a ordenação das jogadas
+determina quanto se poda.
+
+\subsection{Busca sistemática \texttimes{} busca por amostragem}
+O artigo compara os dois paradigmas com a mesma função de avaliação
+(\cref{tab:paradigmas}). O Star2.5 examina \emph{todas} as alternativas até uma
+profundidade pequena; o MCTS examina \emph{menos} alternativas, mas até o fim do
+jogo, e usa estatísticas para decidir onde gastar o orçamento.
+
+\begin{table}[t]
+\caption{Star2.5 (sistemático) e MCTS (por amostragem) em Carcassonne.}
+\label{tab:paradigmas}
+\centering\footnotesize
+\begin{tabular}{@{}p{1.45cm}p{3.05cm}p{3.05cm}@{}}
+\toprule
+ & Star2.5 & MCTS / MCTS-RAVE \\
+\midrule
+Árvore & completa até profundidade fixa, com poda & assimétrica, cresce nos ramos promissores \\
+Avaliação & \cref{eq:reward} no estado da folha & \cref{eq:reward} no fim de partidas simuladas \\
+Horizonte & curto: $d$ decisões & longo: até o fim do jogo \\
+Custo & exponencial em $d$ & linear no número de simulações \\
+Garantia & valor exato do expectimax em $d$ & converge ao ótimo só com orçamento infinito \\
+Anytime & não & sim \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{O artigo estudado: aplicação e resultados}
+\label{sec:artigo}
+
+\subsection{Como a técnica foi aplicada}
+Os parâmetros dos agentes estão na \cref{tab:params}. O MCTS usa $C=3$, herdado
+de Heyden~\cite{heyden2009} sem calibração; $s=100$ simulações por etapa de
+simulação, com a média $\bar r_{p_1}$ retropropagada; e, no RAVE, $b=10$. Esses
+valores de $s$ e $b$ vieram de experimentos preliminares contra o agente aleatório
+\orig{§IV}. O Star2.5 usa profundidade 3, a maior viável (com 4 nunca devolvia
+uma jogada; com 2 jogava mal), e ordena as jogadas por: \textit{meeple} em
+cidade, mosteiro, estrada, sem \textit{meeple} e campo. O Star2.5 pôde rodar o
+tempo que precisasse, e os MCTS tiveram ``relativamente o mesmo tempo''
+\orig{§IV}.
+
+\begin{table}[t]
+\caption{Parâmetros no artigo original \orig{§IV, Tab.~II} e na nossa reimplementação.}
+\label{tab:params}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Agente & Parâmetro & Artigo & Nosso \\
+\midrule
+MCTS, RAVE & constante $C$ & 3 & 3 (e 0 a 300) \\
+MCTS, RAVE & simulações por etapa $s$ & 100 & 1 (e 10, 100) \\
+MCTS, RAVE & orçamento por jogada & não informado & 3\,000 sim. \\
+MCTS, RAVE & nós de acaso & não descrito & explícitos \\
+RAVE & \textit{bias} $b$ & 10 & 10 \\
+Star2.5 & sondagem $f$ & 5 & 1 \\
+Star2.5 & $[L,U]$ & $[-100, 100]$ & $[-100, 100]$ \\
+Star2.5 & profundidade $d$ & 3 & 2 (e $\le3$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O protocolo usa \textbf{partidas espelhadas}: cada sequência de peças é jogada
+duas vezes, trocando quem começa, o que anula a sorte do sorteio e a vantagem do
+primeiro jogador. Foram 140 partidas em cada confronto com o Star2.5 e 200 entre
+os MCTS, num total de 1\,780 partidas e 75\,080 minutos (cerca de 52 dias de
+execução sequencial) num \textit{cluster} de 336 nós \orig{Tab.~III}.
+
+\subsection{Resultados e comparações dos autores}
+A \cref{tab:original} resume os resultados. Contra o agente aleatório, os três
+agentes vencem e o RAVE tem o maior $\bar r$. Contra o Star2.5, os MCTS vencem com
+folga jogando primeiro ou segundo. Entre si, o MCTS vanilla vence o RAVE por
+pouco. Os autores leem as Figs.~3 e~4 do artigo assim: quando o Star2.5 começa,
+ele lidera a pontuação virtual na primeira metade, mas o MCTS o ultrapassa, o que
+indicaria que o Star2.5 acha boas jogadas de curto prazo mas falha no longo prazo.
+Concluem que o MCTS descobre estratégias de longo prazo e que o vanilla é ``mais
+robusto'', em especial ao decidir quando disputar campos.
+
+\begin{table}[t]
+\caption{Resultados do artigo original \orig{Tabs.~IV a VII}. Vitórias calculadas
+pelo grupo a partir das taxas por posição; $p$: teste binomial exato bilateral
+sobre vitórias e derrotas (calculado pelo grupo).}
+\label{tab:original}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Confronto (A \texttimes{} B) & $n$ & V/D/E de A & $\bar r_A$ (1.º / 2.º) & $p$ \\
+\midrule
+MCTS \texttimes{} Star2.5 & 140 & 116/18/6 & 20,29 / 16,82 & $<10^{-18}$ \\
+RAVE \texttimes{} Star2.5 & 140 & 114/24/2 & 18,30 / 17,54 & $<10^{-14}$ \\
+MCTS \texttimes{} RAVE & 200 & 113/87/0 & 2,67 / $-0{,}11$ & 0,077 \\
+\midrule
+\multicolumn{5}{@{}l}{Contra o aleatório (agente como 2.º jogador, 100 partidas): $\bar r$ =} \\
+\multicolumn{5}{@{}l}{93,45 (MCTS), 95,74 (RAVE), 69,93 (Star2.5)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Lacunas que motivaram a reimplementação}
+\label{sec:lacunas}
+A leitura cuidadosa do artigo revela pontos que impedem conclusões fortes ou a
+reprodução:
+\begin{enumerate}
+\item \textbf{Sem testes estatísticos}, desvios ou intervalos de confiança. Pelo
+nosso teste binomial (\cref{tab:original}), a vitória do MCTS sobre o RAVE
+($p=0{,}077$) não é significativa a 5\%, embora seja a base da conclusão de que o
+vanilla é ``mais robusto''.
+\item \textbf{Orçamento não informado}: o número de iterações por jogada não é
+dado, e ``relativamente o mesmo tempo'' não é um controle. A mesma crítica é feita
+pelos autores a Heyden \orig{§VI}.
+\item \textbf{Nós de acaso não descritos}: não se diz como o MCTS trata o sorteio
+de peças dentro da árvore, um detalhe central num jogo estocástico.
+\item \textbf{$C=3$ com recompensa não normalizada}: o UCB1 foi analisado para
+recompensas em $[0,1]$~\cite{auer2002}; aqui $r$ vale dezenas de pontos, e o termo
+de exploração fica pequeno frente ao de explotação. O artigo não estuda $C$.
+\item \textbf{$s=100$ por expansão}: cada iteração custa 100 partidas completas.
+Com dezenas de ações na raiz, um orçamento modesto mal expande a raiz.
+\item \textbf{Oponente enfraquecido}: o Star2.5 foi usado sem a heurística para a
+qual foi projetado e com profundidade 3; vencê-lo não mostra superioridade sobre o
+estado da arte.
+\item \textbf{Calibração contra o aleatório}, reconhecida pelos próprios autores
+como possível viés \orig{§VI}.
+\item \textbf{Inconsistências}: o texto cita 85,54 pontos para o MCTS e a Tab.~V
+mostra 80,54; as legendas das Figs.~3--4 falam em 100 partidas, mas foram 70 por
+posição; a letra $b$ denota tanto o fator de sondagem (Tab.~II) quanto o
+\textit{RAVE bias}; a Tab.~III repete 55,79 minutos em dois experimentos e informa
+32\,400 minutos para 900 partidas de 31 minutos (seriam 27\,900).
+\end{enumerate}

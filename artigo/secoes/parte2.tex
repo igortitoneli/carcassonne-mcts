@@ -1,0 +1,118 @@
+% ---------------------------------------------------------------------------
+\section{Reimplementação}
+\label{sec:impl}
+
+\subsection{Motor do jogo}
+Implementamos o jogo base completo em Python (cerca de 1\,000 linhas, executado com
+PyPy~3.11), com as 72 peças (letras A a X), cidades com escudos, estradas,
+mosteiros, campos e \textit{meeples}. As regras seguem a 2.ª edição: cidade
+completa vale 2 pontos por peça e por escudo e incompleta, no fim, 1; estrada
+vale 1 por peça; mosteiro vale 9 completo e, no fim, 1 mais o número de vizinhas;
+campo vale 3 por cidade completa adjacente. Cada peça é descrita por suas
+características e por quais lados (ou meias-bordas, no caso dos campos) cada uma
+toca; as conexões entre peças são mantidas com \textit{union-find}, que guarda,
+por componente, as bordas ainda abertas, as peças, os escudos e os
+\textit{meeples} de cada jogador. Uma cidade ou estrada está completa quando não
+tem bordas abertas. O motor tem testes de regras e um teste de invariantes sobre
+300 partidas aleatórias (\textit{meeples} conservados, bordas abertas não
+negativas). Uma partida aleatória completa leva cerca de 1,5\,ms.
+
+\subsection{Agentes}
+\textbf{Aleatório} e \textbf{política padrão}: escolhem a posição da peça
+uniformemente e, depois, uniformemente entre as opções de \textit{meeple},
+incluindo nenhuma, como no artigo \orig{§IV}.
+\textbf{Guloso}: profundidade 1, maximiza a \cref{eq:reward} logo após a jogada.
+\textbf{Star2.5}: expectimax com nós de acaso exatos (uma saída por tipo de
+peça restante, com sua probabilidade), poda Star1 com $[L,U]=[-100,100]$,
+sondagem e a ordenação de jogadas do artigo. Usamos $f=1$ em vez de 5: como a poda
+é exata, $f$ só muda o tempo, não a jogada escolhida. A profundidade 3 do artigo
+mostrou-se inviável em nossa implementação: uma busca completa levou de 5 a 13\,s
+por jogada em estados típicos, mas, contra o agente aleatório, nenhuma das 10
+primeiras partidas terminou em uma hora (10 processos simultâneos), e com limite
+de $10^6$ avaliações só 29\% das jogadas concluíram $d=3$ numa partida de teste. Por isso usamos $d=2$ como adversário principal e, num experimento
+de controle, $d=3$ com \textbf{aprofundamento iterativo}: a profundidade 2 é sempre
+concluída, e a 3 é abandonada após $10^6$ avaliações de folhas, caso em que se joga
+a decisão da profundidade 2.
+\textbf{MCTS e MCTS-RAVE}: \cref{alg:mcts}, com as \cref{eq:uct,eq:rave,eq:beta}.
+Duas decisões de projeto preenchem lacunas do artigo:
+\begin{itemize}
+\item \textbf{Nós de acaso explícitos.} Após cada jogada, há um nó de acaso cujos
+filhos são nós de decisão indexados pela peça sorteada. Em cada iteração, a peça é
+amostrada do baralho restante, e o nó correspondente é criado ou reaproveitado.
+Assim, as estatísticas de uma jogada do oponente não se misturam entre peças
+diferentes.
+\item \textbf{Orçamento em simulações.} Cada jogada recebe um número fixo de
+partidas simuladas (iterações $\times\,s$), e não um tempo. Isso torna os
+experimentos reprodutíveis e independentes da carga da máquina; o tempo é medido
+e informado à parte.
+\end{itemize}
+No RAVE, a chave AMAF de uma ação é (peça, posição, rotação, \textit{meeple}), e
+as estatísticas são atualizadas, em cada nó de decisão do caminho, com as ações do
+mesmo jogador na árvore e na simulação.
+
+\begin{algorithm}[t]
+\caption{MCTS com nós de acaso explícitos (uma jogada)}
+\label{alg:mcts}
+\footnotesize
+\begin{algorithmic}[1]
+\Require estado $g$ com a peça na mão; orçamento $B$; simulações por etapa $s$
+\State $raiz \gets$ nó de decisão de $g$; $k\gets 0$
+\While{$k < B$}
+  \State $h \gets$ cópia de $g$; $v \gets raiz$; $caminho\gets[raiz]$
+  \Loop
+    \If{$v$ tem ação não testada $a$} \Comment{expansão}
+      \State aplica $a$ em $h$; cria filho de acaso; \textbf{break}
+    \EndIf
+    \State $a\gets\arg\max$ UCT (\cref{eq:uct}) ou RAVE (\cref{eq:rave}), com sinal do jogador de $v$
+    \State aplica $a$ em $h$; \textbf{if} fim de jogo \textbf{then break}
+    \State sorteia peça $t$ do baralho restante \Comment{nó de acaso}
+    \State $v\gets$ filho de decisão de $t$ (cria se não existe)
+  \EndLoop
+  \State $\bar r \gets$ média de \cref{eq:reward} em $s$ simulações aleatórias de $h$
+  \State soma 1 visita e $\bar r$ em todos os nós do $caminho$; ($k \gets k+s$)
+\EndWhile
+\State \Return filho da raiz com mais visitas
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Diferenças em relação ao artigo}
+Além de $f$ e do orçamento, há três diferenças deliberadas: (i) usamos $s=1$ no
+experimento principal, porque com $s=100$ e orçamentos viáveis em Python a raiz
+mal é expandida (\cref{sec:sims}); (ii) uma peça sem posição legal é descartada,
+enquanto o artigo a devolve ao fundo da pilha (caso raro, cerca de 2\% das
+partidas segundo os autores); (iii) a taxa de turnos com \textit{meeple}
+disponível é dividida pelo número real de turnos do agente, e não pelas constantes
+28 e 29 da Eq.~5 do artigo.
+
+% ---------------------------------------------------------------------------
+\section{Metodologia experimental}
+\label{sec:metodo}
+
+Todos os confrontos usam \textbf{partidas espelhadas}, como no artigo: cada
+sequência de peças, gerada por uma semente, é jogada duas vezes, trocando quem
+começa. Os experimentos foram:
+\begin{enumerate}
+\item[E1] \textbf{Contra o aleatório} (réplica da Tab.~IV): cada agente como
+2.º jogador; 30 partidas para os MCTS e 50 para Star2.5 ($d=2$) e guloso.
+\item[E2] \textbf{Confrontos diretos} (réplica das Tabs.~V a VII): MCTS e RAVE
+contra Star2.5 com $d=2$ e MCTS contra RAVE, 60 partidas cada, mais 20 partidas
+de MCTS contra Star2.5 com $d=3$ limitado; MCTS e RAVE com 3\,000 simulações por
+jogada.
+\item[E3] \textbf{Orçamento}: MCTS com 30 a 3\,000 simulações por jogada contra
+o Star2.5 com $d=2$, 50 partidas por orçamento.
+\item[E4] \textbf{Constante $C$}: $C\in\{0;\,0{,}3;\,3;\,30;\,300\}$ com a
+recompensa bruta do artigo, 1\,000 simulações, 50 partidas cada.
+\item[E5] \textbf{Simulações por expansão}: $s\in\{1,10,100\}$ com orçamento fixo
+de 3\,000 simulações, 50 partidas cada.
+\item[E6] \textbf{Variabilidade}: em 24 estados de meio de jogo, o MCTS é
+executado 10 vezes, com sementes diferentes, para cada orçamento de 100 a
+10\,000 simulações; medimos a concordância, isto é, a fração das execuções que
+escolhe a jogada mais frequente.
+\end{enumerate}
+Para as taxas de vitória usamos intervalos de Wilson de 95\% (empate conta meia
+vitória) e o teste binomial exato bilateral sobre vitórias e derrotas. Como as
+partidas espelhadas formam pares, comparamos também a média, por sequência de
+peças, da diferença de pontos de A, com intervalo $t$ de 95\% e teste de
+postos sinalizados de Wilcoxon; entre várias configurações, usamos
+Kruskal-Wallis~\cite{wilcoxon_hollander}. Os experimentos rodaram em 10 processos
+paralelos numa máquina de 12 núcleos.

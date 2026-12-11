@@ -1,0 +1,100 @@
+% Artigo do trabalho teórico de DCC014 (Inteligência Artificial, UFJF).
+% Feito para o template "IEEE Signal Processing Society Conference and Workshop
+% Template" do Overleaf (ieeeconf.cls v1.1).
+% - Num projeto criado a partir do template, usa a ieeeconf.cls dele.
+% - Num projeto em branco (sem ieeeconf.cls), cai automaticamente para a classe
+%   IEEEtran em modo conferência, que já vem no TeX Live/Overleaf.
+\IfFileExists{ieeeconf.cls}
+  {\documentclass[10pt]{ieeeconf}}
+  {\documentclass[conference]{IEEEtran}}
+
+% Comandos da ieeeconf.cls que a IEEEtran não tem (só definidos no modo reserva)
+\makeatletter
+\ifdefined\addauthor\else
+  \def\fb@authors{}
+  \def\fb@affils{}
+  \newcommand{\addauthor}[2]{%
+    \ifx\fb@authors\@empty\g@addto@macro\fb@authors{#1$^{#2}$}%
+    \else\g@addto@macro\fb@authors{, #1$^{#2}$}\fi}
+  \newcommand{\addaffiliation}[2]{\g@addto@macro\fb@affils{$^{#1}$#2\\}}
+  \newcommand{\affiliationbreak}{}
+  \AtBeginDocument{\author{\parbox{\textwidth}{\centering\fb@authors\par\vspace{4pt}\small\fb@affils}}}
+  \newenvironment{acknowledgments}{\section*{Agradecimentos}}{}
+\fi
+\makeatother
+
+\usepackage[brazil]{babel}
+\usepackage{bm}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[capitalize,nameinlink]{cleveref}
+\robustify\bfseries
+\sisetup{output-decimal-marker={,}}
+\crefname{equation}{Eq.}{Eqs.}
+\Crefname{equation}{Eq.}{Eqs.}
+\crefname{table}{Tabela}{Tabelas}
+\Crefname{table}{Tabela}{Tabelas}
+\crefname{figure}{Fig.}{Figs.}
+\Crefname{figure}{Fig.}{Figs.}
+\crefname{section}{Seção}{Seções}
+\Crefname{section}{Seção}{Seções}
+\floatname{algorithm}{Algoritmo}
+
+\makeatletter
+\newcommand{\tabinput}[1]{\@@input #1 } % \input expansível, para usar dentro de tabular
+\makeatother
+\newcommand{\orig}[1]{\textcolor{gray}{[#1]}} % aponta a seção/tabela do artigo original
+
+\title{Reavaliando \textit{Monte Carlo Tree Search} em Carcassonne:\\
+uma reimplementação crítica de Ameneyro, Galván e Kuri-Morales (2020)}
+
+\addauthor{Kaio Vinycius Braga dos Santos}{1}
+\addauthor{Luan Brandão de Oliveira}{1}
+\addauthor{Nathan Ferreira da Silva Zoffoli}{1}
+\addauthor{João Victor Macedo Ribeiro}{1}
+\addauthor{Igor Titoneli Almeida}{1}
+\addauthor{Yan de Castro Mariano}{1}
+\addauthor{Davi Brito Ramos Salviato}{1}
+\addauthor{Victor Oliveira}{1}
+\addaffiliation{1}{Departamento de Ciência da Computação, Universidade Federal de Juiz de Fora (UFJF)\\
+DCC014 -- Inteligência Artificial -- Grupo 6\\
+Matrículas: 202035019, 202465055AB, 201865191AC, 202335011, 202165064A, 202235014, 202235019}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este trabalho analisa criticamente o artigo de Ameneyro, Galván e Kuri-Morales
+(IEEE SSCI 2020), que aplica \textit{Monte Carlo Tree Search} (MCTS) e MCTS-RAVE
+ao jogo estocástico Carcassonne e os compara com o algoritmo *-minimax Star2.5.
+Além de reconstruir o problema, o espaço de busca e a aplicação da técnica,
+reimplementamos o jogo base completo e todos os agentes e realizamos seis
+experimentos, com 1\,010 partidas e testes estatísticos. Reproduzimos o resultado
+central: o MCTS vence o Star2.5 em 78\% das partidas, e o RAVE em 80\% (82,9\% e
+81,4\% no artigo), e o Star2.5 só lidera na primeira metade do jogo. Mostramos,
+porém, que a vantagem depende do orçamento por jogada, que o artigo não informa,
+da constante de exploração $C$, cujo efeito varia de 74\% a 24\% de vitórias, e
+do número de simulações por expansão: com o $s=100$ do artigo e 3\,000 simulações
+por jogada, o MCTS perde 48 de 50 partidas. A jogada recomendada varia entre
+execuções, e as diferenças entre MCTS e RAVE não são significativas.
+
+\smallskip\noindent\textbf{Palavras-chave:} Monte Carlo Tree Search, UCT, RAVE, *-minimax, Carcassonne, jogos estocásticos.
+\end{abstract}
+
+
+\input{secoes/parte1}
+\input{secoes/parte2}
+\input{secoes/parte3}
+\input{secoes/parte4}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

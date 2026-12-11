@@ -1,0 +1,129 @@
+% ---------------------------------------------------------------------------
+\section{Discussão crítica}
+\label{sec:discussao}
+
+\subsection{O que se confirma e o que não se confirma}
+Nossa reimplementação, independente e com outro orçamento, confirma a
+conclusão principal do artigo: sem conhecimento de domínio, a busca por
+amostragem até o fim do jogo vence a busca sistemática rasa, com a mesma função
+de avaliação, por margens quase iguais às relatadas (78\% e 80\% contra 82,9\% e
+81,4\%), e o padrão temporal das Figs.~3 e~4 se repete. Isso é uma evidência
+forte, porque nossa implementação difere em detalhes que o artigo não informa
+(nós de acaso, orçamento, $s$).
+
+Três conclusões do artigo, porém, não se sustentam ou precisam de ressalva.
+Primeiro, a superioridade do vanilla sobre o RAVE: em nossos dados é um empate, e
+no artigo não é significativa. Segundo, a vantagem do MCTS não é uma propriedade
+do método, mas do método \emph{com um orçamento e parâmetros adequados}: com 100
+simulações por jogada, com $C=300$ ou com o $s=100$ do próprio artigo num
+orçamento de 3\,000 simulações, o MCTS \emph{perde} para o mesmo Star2.5
+(\cref{sec:budget,sec:cparam,sec:sims}). A afirmação ``MCTS supera Star2.5'' só
+é completa com o orçamento por jogada, que o artigo não informa. Terceiro, vencer
+um Star2.5 sem heurística e com $d\le3$ não diz nada sobre o estado da arte, e
+contra $d=3$ nossa amostra já não basta para uma conclusão (13 a 7, $p=0{,}26$).
+
+\subsection{Vantagens e limitações do método}
+\textbf{Custo computacional.} O custo do MCTS é linear no número de simulações, e
+cada simulação é uma partida inteira. Em nossa implementação, cerca de 300
+simulações por jogada bastaram para empatar com o Star2.5 ($d=2$) e 3\,000 para
+vencê-lo em 87\% das partidas (\cref{sec:budget}), mas o ganho cresce só com o
+logaritmo do orçamento. O artigo precisou de um \textit{cluster} e de cerca de 52
+dias de CPU para 1\,780 partidas; nós, de cerca de 80 horas de CPU, somando os
+processos, para 1\,010 partidas, mais as 1\,200 execuções do E6. A busca sistemática, por outro lado, tem custo exponencial na
+profundidade: o Star2.5 resolve $d=2$ em meio segundo, mas $d=3$ já é inviável em
+parte das jogadas (\cref{sec:impl}), exatamente o que o artigo relata para $d=4$.
+O MCTS tem a vantagem de ser \textit{anytime}: qualquer orçamento produz uma
+jogada, e mais orçamento produz uma jogada melhor.
+
+\textbf{Dependência de parâmetros.} O desempenho depende fortemente de $C$
+(\cref{sec:cparam}) e de $s$ (\cref{sec:sims}), dois parâmetros que o artigo
+fixou sem estudar: $C$ foi herdado de outro trabalho, e $s$ foi calibrado contra
+o agente aleatório. Mostramos que $C$ só tem sentido relativo à escala da
+recompensa (em nossa implementação, $C=3\approx0{,}5\sigma$) e que $s$ só tem
+sentido relativo ao orçamento: o $s=100$ do artigo, com 3\,000 simulações, torna o
+MCTS pior que o Star2.5 em 48 de 50 partidas. Como o artigo não informa o
+orçamento por jogada, não é possível saber quão perto do ótimo seus agentes
+estavam, nem se a comparação com o Star2.5 seria estável com outros valores.
+
+\textbf{Sensibilidade à inicialização e variabilidade.} O MCTS não tem
+inicialização no sentido de uma meta-heurística populacional, mas é estocástico: a
+semente determina a ordem de expansão e as simulações. O E6 mostra que a jogada
+recomendada muda entre execuções com frequência, e a concordância é de só 57\% com
+1\,000 simulações (\cref{sec:stab}). No nível das partidas, a variabilidade também
+é grande: o desvio-padrão da diferença de pontos por par de partidas espelhadas
+fica entre 10 e 19 pontos nos experimentos E3 a E5, e intervalos de confiança úteis exigem dezenas de
+partidas por configuração. É por isso que o artigo precisou de 1\,780 partidas, e
+mesmo assim a diferença entre MCTS e RAVE não é significativa.
+
+\textbf{Convergência prematura e ótimos locais.} O MCTS não fica ``preso'' como uma
+busca local, porque o termo de exploração do UCT garante que toda jogada seja
+revisitada com frequência $\Omega(\ln n)$, e o método converge ao valor minimax
+com orçamento infinito~\cite{kocsis2006}. Com orçamento finito, porém, o
+análogo da convergência prematura existe e aparece no E4: com $C$ pequeno, a busca
+se concentra cedo na jogada que teve sorte nas primeiras simulações; com $C=0$, o
+desempenho cai de 74\% para 50\%. Há ainda um viés estrutural: a política padrão
+aleatória faz o MCTS estimar o valor de uma jogada \emph{contra um jogo aleatório
+até o fim}, e não contra um adversário competente. Jogadas que só se pagam se o
+adversário errar podem ser superestimadas, e essa é uma forma de ótimo local que
+mais simulações não corrigem.
+
+\textbf{Necessidade de muitas execuções.} Para afirmar que um agente é melhor que
+outro é preciso jogar muitas partidas, e para afirmar algo sobre uma jogada é
+preciso executar o MCTS muitas vezes. O artigo não fez nem uma coisa nem outra com
+o rigor necessário: não informa variância, e a conclusão de que o vanilla é ``mais
+robusto'' que o RAVE se apoia numa diferença com $p=0{,}077$.
+
+\textbf{Escalabilidade.} O fator de ramificação cresce com o tabuleiro e com os
+\textit{meeples} disponíveis (média de 39 ações e máximo de 316,
+\cref{fig:branching}). No MCTS, o custo de uma iteração cresce com a
+profundidade restante da partida, e a qualidade depende da razão entre orçamento e
+ramificação: com $s=1$ e 100 simulações quase todas as ações da raiz recebem uma
+simulação, mas a estimativa de cada uma é ruído. Expansões do jogo, com mais
+peças, ou mais jogadores, com mais nós de oponente e de acaso entre duas decisões
+do agente, pioram as duas coisas. O Star2.5 escala pior, pois cada nível de
+profundidade multiplica o custo por cerca de $40\times24$.
+
+\subsection{Se fôssemos resolver o problema}
+Escolheríamos o MCTS. Carcassonne tem alto fator de ramificação, sorteios,
+pontuação enganosa e nenhuma heurística consolidada para estratégias de longo
+prazo, como os campos; o MCTS não exige heurística, é \textit{anytime} e avalia
+pelas consequências até o fim do jogo, enquanto a busca sistemática esbarra na
+explosão combinatória já em $d=3$. Mas faríamos diferente do artigo:
+(i) fixar e reportar o orçamento por jogada, em simulações, para todos os agentes;
+(ii) calibrar $C$ em relação à escala da recompensa, ou normalizá-la, e calibrar
+$C$ e $s$ contra oponentes melhores que o aleatório;
+(iii) usar $s=1$, ou escolher $s$ junto com o orçamento;
+(iv) tratar o sorteio de peças com nós de acaso explícitos e documentar a escolha;
+(v) incluir o Star2.5 com a heurística original como oponente;
+(vi) usar simulações guiadas por uma política leve, que melhorariam a
+representatividade das simulações e reduziriam a variância;
+(vii) reportar intervalos de confiança e testes pareados.
+
+% ---------------------------------------------------------------------------
+\section{Conclusão}
+\label{sec:conclusao}
+Reconstruímos o problema, o espaço de busca e a aplicação do MCTS em Carcassonne
+feita por Ameneyro, Galván e Kuri-Morales e, com uma reimplementação independente
+do jogo e dos agentes, reproduzimos seus resultados centrais: sem conhecimento de
+domínio, o MCTS e o MCTS-RAVE vencem o Star2.5 em cerca de 80\% das partidas, e o
+Star2.5 só lidera na primeira metade do jogo. O caso ilustra bem a vantagem da
+busca por amostragem sobre a sistemática num jogo estocástico e enganoso: o
+MCTS examina menos alternativas, mas até o fim do jogo, enquanto o Star2.5,
+exato até a profundidade 2, não ganha nada em relação a um agente guloso, e a
+profundidade 3 já é inviável.
+
+Os experimentos adicionais mostram, porém, que essa vantagem é condicional.
+Ela depende do orçamento (o MCTS perde com 100 simulações por jogada e só
+empata com 300), da constante $C$ em relação à escala da recompensa (de 74\% para
+24\% de vitórias entre $C=3$ e $C=300$) e do número de simulações por expansão
+(com o $s=100$ do artigo e 3\,000 simulações, perde 48 de 50 partidas). Além
+disso, a decisão do MCTS é ruidosa: mesmo com 10\,000 simulações, 18\% das
+execuções escolhem outra jogada. Por fim, duas conclusões secundárias do artigo
+não se sustentam: as diferenças entre MCTS e MCTS-RAVE, contra o aleatório ou no
+confronto direto, não são estatisticamente significativas.
+
+Em resumo, o método é adequado ao problema, e o escolheríamos, mas a afirmação
+``MCTS é melhor que Star2.5'' só é completa quando acompanhada do orçamento por
+jogada, dos parâmetros calibrados e de testes estatísticos, três coisas que
+faltam no artigo original. O código, os dados e os scripts deste trabalho estão
+disponíveis em \url{https://github.com/igortitoneli/trabalho-ia-ufjf}.

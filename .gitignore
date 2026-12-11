@@ -1,4 +1,15 @@
 .venv*/
 __pycache__/
 *.pyc
-results/run_all.log
+codigo/results/run_all.log
+# saídas do LaTeX
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+# arquivos locais que não vão para o repositório
+*.pptx
+*.zip
+Trabalho_Te*
+artigo-overleaf/
