@@ -89,14 +89,39 @@ def key_of(job):
     return json.dumps({k: job[k] for k in ("group", "a", "b", "deck_seed", "swap")}, sort_keys=True)
 
 
+def read_done(path):
+    """Linhas já registradas em path (.jsonl). Uma última linha truncada (execução
+    interrompida no meio da escrita) é removida do arquivo, para que a retomada
+    não quebre nem grave a próxima partida colada a ela."""
+    if not os.path.exists(path):
+        return []
+    with open(path, "rb") as f:
+        data = f.read()
+    lines = data.split(b"\n")
+    # sem \n final, o último pedaço é uma escrita incompleta
+    bad = lines.pop() != b""
+    rows = []
+    for i, line in enumerate(lines):
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            if i != len(lines) - 1:
+                raise  # só a última linha pode estar truncada
+            lines.pop()
+            bad = True
+    if bad:
+        keep = sum(len(line) + 1 for line in lines)
+        print(f"[{os.path.basename(path)}] descartando última linha truncada "
+              f"({len(data) - keep} bytes)", flush=True)
+        with open(path, "r+b") as f:
+            f.truncate(keep)
+    return rows
+
+
 def run_jobs(name, jobs, workers):
     os.makedirs(RESULTS, exist_ok=True)
     path = os.path.join(RESULTS, name + ".jsonl")
-    done = set()
-    if os.path.exists(path):
-        with open(path) as f:
-            for line in f:
-                done.add(key_of(json.loads(line)))
+    done = {key_of(j) for j in read_done(path)}
     todo = [j for j in jobs if key_of(j) not in done]
     # partidas mais caras primeiro, para equilibrar a carga
     todo.sort(key=lambda j: -j.get("cost", 1))
@@ -203,12 +228,7 @@ def run_stability(workers):
     for st in range(24):
         for bud in (100, 300, 1000, 3000, 10000):
             jobs.append({"state_seed": 7000 + st, "turn": 10 + 2 * (st % 20), "budget": bud, "reps": 10})
-    done = set()
-    if os.path.exists(path):
-        with open(path) as f:
-            for line in f:
-                j = json.loads(line)
-                done.add((j["state_seed"], j["budget"]))
+    done = {(j["state_seed"], j["budget"]) for j in read_done(path)}
     todo = [j for j in jobs if (j["state_seed"], j["budget"]) not in done]
     todo.sort(key=lambda j: -j["budget"])
     with Pool(workers) as pool, open(path, "a") as f:

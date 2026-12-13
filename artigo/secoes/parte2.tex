@@ -15,24 +15,37 @@ por componente, as bordas ainda abertas, as peças, os escudos e os
 \textit{meeples} de cada jogador. Uma cidade ou estrada está completa quando não
 tem bordas abertas. O motor tem testes de regras e um teste de invariantes sobre
 300 partidas aleatórias (\textit{meeples} conservados, bordas abertas não
-negativas). Uma partida aleatória completa leva cerca de 1,5\,ms.
+negativas). Uma partida aleatória completa leva cerca de 1,5\,ms. Depois dos
+experimentos, corrigimos um erro raro de legalidade: o motor permitia pôr um
+\textit{meeple} num campo que a peça nova ligava a outro campo já ocupado (cerca
+de 1 em 150 partidas aleatórias); os experimentos não foram refeitos, e nenhum
+resultado depende dessa regra.
 
 \subsection{Agentes}
 \textbf{Aleatório} e \textbf{política padrão}: escolhem a posição da peça
 uniformemente e, depois, uniformemente entre as opções de \textit{meeple},
 incluindo nenhuma, como no artigo \orig{§IV}.
 \textbf{Guloso}: profundidade 1, maximiza a \cref{eq:reward} logo após a jogada.
-\textbf{Star2.5}: expectimax com nós de acaso exatos (uma saída por tipo de
-peça restante, com sua probabilidade), poda Star1 com $[L,U]=[-100,100]$,
-sondagem e a ordenação de jogadas do artigo. Usamos $f=1$ em vez de 5: como a poda
-é exata, $f$ só muda o tempo, não a jogada escolhida. A profundidade 3 do artigo
+\textbf{Star2.5}: expectimax com nós de acaso (uma saída por tipo de
+peça restante, com sua probabilidade; um tipo sem posição legal é avaliado como
+folha, e não sorteado de novo), poda Star1 com $[L,U]=[-100,100]$,
+sondagem e a ordenação de jogadas do artigo. A avaliação nas folhas é limitada a
+$[L,U]$, o que mantém a poda Star1 exata; acima de $U$ o agente fica indiferente
+entre as jogadas, o que só ocorreu no fim de partidas contra o aleatório.
+Usamos $f=1$ em vez de 5. Sem limite de avaliações, a poda é exata: com $f\in\{0,1,5\}$, a jogada escolhida tem o mesmo valor que
+a do expectimax sem poda (teste \texttt{codigo/tests/test\_star.py}), e $f$ só
+muda o tempo. Com $f=1$, pela definição do próprio artigo
+\orig{§II-D}, o agente é tecnicamente um Star2; mantemos o nome Star2.5 por
+consistência com o artigo. A profundidade 3 do artigo
 mostrou-se inviável em nossa implementação: uma busca completa levou de 5 a 13\,s
 por jogada em estados típicos, mas, contra o agente aleatório, nenhuma das 10
 primeiras partidas terminou em uma hora (10 processos simultâneos), e com limite
 de $10^6$ avaliações só 29\% das jogadas concluíram $d=3$ numa partida de teste. Por isso usamos $d=2$ como adversário principal e, num experimento
 de controle, $d=3$ com \textbf{aprofundamento iterativo}: a profundidade 2 é sempre
 concluída, e a 3 é abandonada após $10^6$ avaliações de folhas, caso em que se joga
-a decisão da profundidade 2.
+a decisão da profundidade 2. Como as avaliações da sondagem contam para esse
+limite, $f$ passa a decidir se a profundidade 3 é concluída; nosso Star2.5 com
+$d=3$ não é, portanto, equivalente ao do artigo com $f=5$.
 \textbf{MCTS e MCTS-RAVE}: \cref{alg:mcts}, com as \cref{eq:uct,eq:rave,eq:beta}.
 Duas decisões de projeto preenchem lacunas do artigo:
 \begin{itemize}
@@ -48,7 +61,8 @@ e informado à parte.
 \end{itemize}
 No RAVE, a chave AMAF de uma ação é (peça, posição, rotação, \textit{meeple}), e
 as estatísticas são atualizadas, em cada nó de decisão do caminho, com as ações do
-mesmo jogador na árvore e na simulação.
+mesmo jogador na árvore e na simulação, só para os filhos já expandidos, o que
+torna os dados AMAF esparsos.
 
 \begin{algorithm}[t]
 \caption{MCTS com nós de acaso explícitos (uma jogada)}
@@ -81,20 +95,23 @@ experimento principal, porque com $s=100$ e orçamentos viáveis em Python a rai
 mal é expandida (\cref{sec:sims}); (ii) uma peça sem posição legal é descartada,
 enquanto o artigo a devolve ao fundo da pilha (caso raro, cerca de 2\% das
 partidas segundo os autores); (iii) a taxa de turnos com \textit{meeple}
-disponível é dividida pelo número real de turnos do agente, e não pelas constantes
-28 e 29 da Eq.~5 do artigo.
+disponível é dividida pela metade do número de turnos da partida e inclui os 7
+primeiros turnos, e não pelas constantes 28 e 29 da Eq.~5 do artigo; por isso
+seus valores absolutos não são comparáveis aos do artigo.
 
 % ---------------------------------------------------------------------------
 \section{Metodologia experimental}
 \label{sec:metodo}
 
-Todos os confrontos usam \textbf{partidas espelhadas}, como no artigo: cada
-sequência de peças, gerada por uma semente, é jogada duas vezes, trocando quem
-começa. Os experimentos foram:
+Os confrontos diretos (E2 a E5) usam \textbf{partidas espelhadas}, como no
+artigo: cada sequência de peças, gerada por uma semente, é jogada duas vezes,
+trocando quem começa. Os experimentos foram:
 \begin{enumerate}
-\item[E1] \textbf{Contra o aleatório} (réplica da Tab.~IV): cada agente como
-2.º jogador; 30 partidas para os MCTS e 50 para Star2.5 ($d=2$) e guloso.
-\item[E2] \textbf{Confrontos diretos} (réplica das Tabs.~V a VII): MCTS e RAVE
+\item[E1] \textbf{Contra o aleatório} (réplica da Tab.~IV do artigo): cada
+agente sempre como 2.º jogador, como no artigo, sem espelhamento; 30 partidas
+para os MCTS e 50 para Star2.5 ($d=2$) e guloso, nas mesmas sequências de peças,
+o que permite comparar os agentes aos pares.
+\item[E2] \textbf{Confrontos diretos} (réplica das Tabs.~V a VII do artigo): MCTS e RAVE
 contra Star2.5 com $d=2$ e MCTS contra RAVE, 60 partidas cada, mais 20 partidas
 de MCTS contra Star2.5 com $d=3$ limitado; MCTS e RAVE com 3\,000 simulações por
 jogada.
@@ -113,6 +130,8 @@ Para as taxas de vitória usamos intervalos de Wilson de 95\% (empate conta meia
 vitória) e o teste binomial exato bilateral sobre vitórias e derrotas. Como as
 partidas espelhadas formam pares, comparamos também a média, por sequência de
 peças, da diferença de pontos de A, com intervalo $t$ de 95\% e teste de
-postos sinalizados de Wilcoxon; entre várias configurações, usamos
-Kruskal-Wallis~\cite{wilcoxon_hollander}. Os experimentos rodaram em 10 processos
-paralelos numa máquina de 12 núcleos.
+postos sinalizados de Wilcoxon; entre várias configurações jogadas nas mesmas
+sequências de peças (E3 a E5), usamos o teste de Friedman, com as sequências como
+blocos~\cite{wilcoxon_hollander}. Os experimentos rodaram em 10 processos
+paralelos numa máquina de 12 núcleos; como a carga variou entre experimentos, os
+tempos absolutos só são comparáveis dentro de um mesmo experimento.

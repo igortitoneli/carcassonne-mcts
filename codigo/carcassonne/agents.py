@@ -300,7 +300,9 @@ class MCTSAgent:
         rp = g.player
         root = _Decision(g, rng)
         if len(root.untried) == 1:
-            self.last_stats = {"iters": 0, "playouts": 0, "root_children": 1}
+            # jogada forçada: sem busca; iters=None para não entrar na média
+            self.last_stats = {"iters": None, "playouts": 0, "root_children": 1,
+                               "forced": True}
             return root.untried[0]
         t0 = time.perf_counter()
         playouts = 0
