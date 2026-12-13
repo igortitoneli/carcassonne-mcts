@@ -6,19 +6,21 @@
 \label{sec:e1}
 A \cref{tab:vsrandom} repete a Tab.~IV do artigo. Todos os agentes vencem todas
 as partidas, e a ordem é a mesma do artigo: RAVE ($\bar r=86{,}8$), MCTS ($84{,}3$)
-e Star2.5 ($68{,}5$), contra 95,7, 93,5 e 69,9 no artigo. Os valores do Star2.5
-praticamente coincidem; os dos MCTS são cerca de 9 pontos menores, o que é
+e Star2.5 ($68{,}5$), contra 95,7, 93,5 e 69,9 no artigo. Os valores do Star2.5 são
+próximos, embora o nosso use $d=2$ e o do artigo $d=3$; os dos MCTS são cerca de 9 pontos menores, o que é
 esperado se o orçamento do artigo, não informado, era maior que nossas 3\,000
 simulações. Os MCTS também colocam mais \textit{meeples} por partida (12,9 e 12,6
 contra 11,0 do Star2.5; no artigo, 15,0, 15,5 e 12,9). Dois resultados vão além
 do artigo. Primeiro, a vantagem do RAVE sobre o MCTS contra o aleatório, que os
-autores usam para dizer que o RAVE ``teve melhores números'', não é
-significativa: comparando as mesmas sequências de peças, a diferença é de
-$2{,}5\pm8{,}7$ pontos (Wilcoxon $p=0{,}49$). Segundo, o Star2.5 com $d=2$ empata
-com o agente \textbf{guloso} de profundidade 1 ($69{,}6$; diferença pareada
-$-1{,}1\pm7{,}2$, $p=0{,}94$): contra um adversário aleatório, olhar uma jogada do
-oponente à frente não acrescenta nada, enquanto as simulações até o fim acrescentam
-cerca de 14 pontos ($p=0{,}006$).
+autores descrevem como desempenho ``superior'' do RAVE contra o aleatório
+\orig{§VI}, não é significativa: comparando as mesmas sequências de peças, a diferença é de
+$2{,}5\pm8{,}7$ pontos (Wilcoxon $p=0{,}49$). Segundo, o Star2.5 com $d=2$ não se
+distingue do agente \textbf{guloso} de profundidade 1 ($69{,}6$; diferença pareada
+$-1{,}1\pm7{,}2$, isto é, IC de 95\% de $-8{,}2$ a $6{,}1$, $p=0{,}94$): contra um
+adversário aleatório, olhar uma jogada do oponente à frente não trouxe ganho
+mensurável, enquanto as simulações até o fim acrescentam cerca de 14 pontos
+($p=0{,}006$). A amostra não basta para afirmar que os dois são equivalentes, e
+eles nunca se enfrentaram diretamente.
 
 \begin{table}[t]
 \caption{Agentes como 2.º jogador contra o aleatório (réplica da Tab.~IV do
@@ -38,12 +40,22 @@ Agente & $n$ & $\bar r$ & $\sigma$ & $\bar v$ & vitórias & s/jog. \\
 
 \subsection{Réplica: confrontos diretos (E2)}
 \label{sec:e2}
-A \cref{tab:h2h} traz os confrontos. Os resultados centrais do artigo se
-reproduzem com números muito próximos. O MCTS vence o Star2.5 ($d=2$) em 46 de 60
-partidas (78\%, IC de Wilson de 66\% a 87\%; no artigo, 82,9\%), e o RAVE em 47
-(80\%, IC de 68\% a 88\%; no artigo, 81,4\%), jogando primeiro ou segundo, com
-$p<10^{-5}$ nos dois testes. A vantagem é de cerca de 16 pontos por partida
-(16,3 $\pm$ 3,6 para o MCTS e 15,3 $\pm$ 4,6 para o RAVE), contra 17 a 20 no
+A \cref{tab:h2h} traz os confrontos. O resultado qualitativo central do artigo
+se reproduz, mas contra um adversário mais fraco que o do artigo: usamos o
+Star2.5 com $d=2$, profundidade que os autores descartaram por mau desempenho, e
+o MCTS gasta cerca de 16 vezes o tempo por jogada do Star2.5 (7,2\,s contra
+0,44\,s), enquanto no artigo os tempos eram equivalentes. Nessas condições, o
+MCTS vence 46 de 60 partidas, com 2 empates (78\% contando empate como meia
+vitória, IC de Wilson de 66\% a 87\%; no artigo, contra $d=3$ e pelo mesmo
+critério, 85,0\%), e o RAVE, 47 (80\%, IC de 68\% a 88\%; no artigo, 82,1\%),
+jogando primeiro ou segundo, com $p<10^{-5}$ no teste binomial. Contando só
+vitórias, como o artigo, são 76,7\% e 78,3\%, contra 82,9\% e 81,4\%. Os dois
+confrontos usam as mesmas sequências de peças e, portanto, não são confirmações
+independentes. Com tempo por jogada equivalente ao do Star2.5 (300 simulações,
+\cref{sec:budget}), o MCTS vence só 56\% (IC de 42\% a 69\%), e contra $d\le3$,
+65\% (IC de 43\% a 82\%; $n=20$); as duas diferenças não são significativas.
+Contra $d=2$, a vantagem é de cerca de 16 pontos por partida
+(16,3 $\pm$ 3,6 para o MCTS e 15,3 $\pm$ 4,6 para o RAVE), contra 16,8 a 20,3 no
 artigo. A \cref{tab:h2hstats} mostra que os MCTS terminam com cerca de 77 pontos
 contra 60 a 62 do Star2.5, valores quase iguais aos do artigo (80 contra 60), e
 colocam mais \textit{meeples} por partida (11,3 contra 10,2).
@@ -81,11 +93,21 @@ Confronto & pontos & \textit{meeples} & turnos c/ m. & s/jog. \\
 \end{tabular}
 \end{table}
 
-A comparação entre MCTS e RAVE, por outro lado, \textbf{não} se reproduz: em
-nossa implementação foi um empate, 31 vitórias a 29 ($p=0{,}90$), com diferença
-média de $-0{,}6 \pm 3{,}8$ pontos. Isso reforça a leitura da
-\cref{sec:lacunas}: a vitória do vanilla no artigo (113 a 87, $p=0{,}077$) é
-compatível com ruído, e a conclusão de que ele é ``mais robusto'' não se sustenta.
+A comparação entre MCTS e RAVE, por outro lado, é \textbf{inconclusiva} nos dois
+estudos. Em nossa implementação o MCTS venceu 31 de 60 partidas (52\%, IC de
+Wilson de 39\% a 64\%; $p=0{,}90$), com diferença média de $-0{,}6\pm3{,}8$
+pontos. O intervalo contém tanto 50\% quanto os 56,5\% do artigo (113 a 87,
+$p=0{,}077$; \cref{sec:lacunas}): com 60 partidas, um teste binomial detectaria
+uma taxa real de 56,5\% só em cerca de 12\% das vezes, e seriam necessárias
+cerca de 470. Os dois resultados são compatíveis entre si e com a ausência de
+diferença; a conclusão do artigo de que o vanilla é ``mais robusto'' não tem
+sustentação estatística, mas também não podemos afirmar que os dois são
+equivalentes. Há uma explicação mecânica para a falta de diferença: com $b=10$ e
+recompensa em pontos, $\beta_j<1/401$ após a primeira visita (\cref{eq:beta}); o
+maior $\beta_j$ observado em nossa implementação foi 0,0025, e a estimativa AMAF
+quase não altera a seleção. Além disso, a premissa do AMAF (uma jogada vale o
+mesmo em qualquer momento) é fraca em Carcassonne, onde a peça sorteada e o
+momento de colocar um \textit{meeple} mudam o valor da jogada.
 
 A \cref{fig:traj} reproduz as Figs.~3 e~4 do artigo. Quando o MCTS começa, os dois
 agentes andam juntos até a jogada 30 e o MCTS se distancia a partir daí. Quando o
@@ -107,7 +129,7 @@ IC de 95\% da média.}
 
 Contra o Star2.5 com $d=3$ limitado (concluiu a profundidade 3 em só 30\% das
 jogadas, gastando 41\,s por jogada contra 9\,s do MCTS), o MCTS venceu 13 de 20
-partidas, com vantagem média de $8{,}4\pm10{,}2$ pontos. A amostra é pequena e a
+partidas (65\%), com vantagem média de $8{,}4\pm10{,}2$ pontos. A amostra é pequena e a
 diferença não é significativa ($p=0{,}26$; Wilcoxon $p=0{,}07$), mas o sentido é o
 mesmo, e o custo do Star2.5 passa a ser 4,5 vezes o do MCTS.
 
@@ -121,9 +143,10 @@ $-56{,}9$ e $-26{,}4$ pontos): com dezenas de ações na raiz, cada uma recebe
 uma ou duas simulações aleatórias, e a estimativa é puro ruído. O ponto de
 equilíbrio fica perto de 300 simulações (56\%, IC 95\% de 42\% a 69\%), que
 custam 0,9\,s por jogada, tempo comparável ao do Star2.5. A partir daí a força
-cresce devagar: 67\% com 1\,000 e 87\% (IC de 75\% a 94\%, $\bar r=+16{,}2\pm5{,}0$)
-com 3\,000 simulações. O tempo cresce linearmente com o orçamento, enquanto a
-taxa de vitórias cresce aproximadamente com o seu logaritmo: cada ganho exige
+cresce devagar: 67\% com 1\,000 (diferença para 300 dentro do ruído) e 87\% (IC
+de 75\% a 94\%, $\bar r=+16{,}2\pm5{,}0$) com 3\,000 simulações. O tempo cresce
+linearmente com o orçamento, enquanto a taxa de vitórias segue uma curva em S,
+com um salto entre 100 e 300 simulações: acima disso, cada ganho exige
 multiplicar o custo.
 
 \begin{figure}[t]
@@ -138,17 +161,19 @@ Direita: tempo médio por jogada do MCTS (10 processos simultâneos).}
 \subsection{Dependência de parâmetros: a constante $C$ (E4)}
 \label{sec:cparam}
 Com 1\,000 simulações e a recompensa bruta do artigo, $C$ muda muito o
-resultado (\cref{fig:cparam}; Kruskal-Wallis sobre os pares, $p\approx9\cdot10^{-6}$).
-A curva tem forma de U invertido: sem exploração ($C=0$) o MCTS empata com o
-Star2.5 (50\%); com $C=3$ vence 74\% ($\bar r=+9{,}9\pm5{,}7$); com $C=300$ perde
-76\% das partidas ($\bar r=-13{,}3\pm5{,}4$). Para interpretar a escala, medimos
-o desvio-padrão da recompensa de uma simulação aleatória nos 24 estados do E6:
-6,1 pontos em média (de 2,4 a 10,0). Assim, $C=3$ equivale a cerca de
-$0{,}5\sigma$, perto da escala usual do UCB1 para recompensas em $[0,1]$, e
-$C=300$ equivale a $50\sigma$, o que torna a busca quase uniforme. O valor
-herdado de Heyden acabou perto do ótimo em nossa implementação, mas por
-coincidência de escala: uma variação de uma ordem de grandeza para mais ou para
-menos custa de 11 a 16 pontos percentuais de vitórias, e de duas ordens, 50 pontos.
+resultado (\cref{fig:cparam}; teste de Friedman com as sequências de peças como
+blocos, $p\approx1{,}6\cdot10^{-5}$). O efeito vem sobretudo do extremo
+superior: com $C=300$ o MCTS perde 74\% das partidas
+($\bar r=-13{,}3\pm5{,}4$). Entre $C=0$, $0{,}3$, $3$ e $30$ (50\%, 63\%, 74\% e
+58\% de vitórias) as diferenças não são significativas com 50 partidas por valor:
+nas comparações pareadas de $C=3$ com $C=0$, $0{,}3$ e $30$, $p$ fica entre 0,04 e
+0,06 antes de corrigir para comparações múltiplas e em 0,13 após a correção de
+Holm. O valor herdado de Heyden está, portanto, numa faixa plana e razoável, mas
+nossos dados não localizam o ótimo. A variação entre amostras também é grande:
+com $C=3$ e 1\,000 simulações, o E3 obteve 67\% e o E4, 74\%, com sequências de
+peças diferentes. Para interpretar a escala, o desvio-padrão da recompensa de uma
+simulação aleatória nos 24 estados do E6 é de cerca de 6 pontos, e $C=300$
+corresponde a $\approx50\sigma$, o que torna a busca quase uniforme.
 
 \begin{figure}[t]
 \centering
@@ -161,11 +186,13 @@ menos custa de 11 a 16 pontos percentuais de vitórias, e de duas ordens, 50 pon
 
 \subsection{Simulações por expansão $s$ (E5)}
 \label{sec:sims}
-Com orçamento fixo de 3\,000 simulações (\cref{tab:sims}), $s=1$ e $s=10$ têm
-desempenho igual (37 vitórias em 50 e $\bar r\approx+12$), mas $s=100$, o valor
+Com orçamento fixo de 3\,000 simulações (\cref{tab:sims}), $s=1$ e $s=10$ não
+diferem (37 vitórias em 50 cada, $\bar r\approx+12$; diferença pareada de
+$0{,}3\pm7{,}5$ pontos), mas $s=100$, o valor
 do artigo, \textbf{perde 48 de 50 partidas} ($\bar r=-40{,}7\pm6{,}2$;
-Kruskal-Wallis $p\approx2\cdot10^{-11}$). Com $s=100$ restam só 30 iterações por
-jogada, menos que as cerca de 50 ações da raiz: a árvore nem chega a ter um filho
+teste de Friedman $p\approx6{,}6\cdot10^{-9}$, efeito que vem só de $s=100$).
+Com $s=100$ restam só 30 iterações por jogada, menos que as cerca de 39 ações
+legais de uma jogada típica (\cref{fig:branching}): a árvore nem chega a ter um filho
 para cada jogada, e a escolha se reduz a qual das jogadas expandidas, em ordem
 aleatória, teve a melhor média. Médias de 100 simulações reduzem a variância de
 cada estimativa, mas não compensam deixar a maior parte das jogadas sem nenhuma
@@ -200,7 +227,9 @@ própria, uma variável aleatória: o agente é estocástico, e uma única execu
 basta para afirmar qual jogada ele considera melhor. A linha laranja mostra que,
 com $s=1$, quase todos os filhos da raiz são expandidos já com 100 simulações; a
 variabilidade vem, portanto, do ruído das estimativas, e não de jogadas não
-avaliadas.
+avaliadas. A métrica conta jogadas diferentes como discordância mesmo quando elas
+têm valor igual ou quase igual (por exemplo, rotações de peças simétricas), de
+modo que ela é um limite superior para a variabilidade relevante.
 
 \begin{figure}[t]
 \centering

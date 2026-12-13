@@ -34,7 +34,7 @@
 \usepackage{amsmath}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
-\usepackage[capitalize,nameinlink]{cleveref}
+\usepackage[brazilian,capitalize,nameinlink]{cleveref}
 \robustify\bfseries
 \sisetup{output-decimal-marker={,}}
 \crefname{equation}{Eq.}{Eqs.}
@@ -45,12 +45,14 @@
 \Crefname{figure}{Fig.}{Figs.}
 \crefname{section}{Seção}{Seções}
 \Crefname{section}{Seção}{Seções}
+\crefname{algorithm}{Algoritmo}{Algoritmos}
+\Crefname{algorithm}{Algoritmo}{Algoritmos}
 \floatname{algorithm}{Algoritmo}
 
 \makeatletter
 \newcommand{\tabinput}[1]{\@@input #1 } % \input expansível, para usar dentro de tabular
 \makeatother
-\newcommand{\orig}[1]{\textcolor{gray}{[#1]}} % aponta a seção/tabela do artigo original
+\newcommand{\orig}[1]{\textcolor{gray}{[artigo: #1]}} % aponta a seção/tabela do artigo original
 
 \title{Reavaliando \textit{Monte Carlo Tree Search} em Carcassonne:\\
 uma reimplementação crítica de Ameneyro, Galván e Kuri-Morales (2020)}
@@ -76,14 +78,18 @@ Este trabalho analisa criticamente o artigo de Ameneyro, Galván e Kuri-Morales
 ao jogo estocástico Carcassonne e os compara com o algoritmo *-minimax Star2.5.
 Além de reconstruir o problema, o espaço de busca e a aplicação da técnica,
 reimplementamos o jogo base completo e todos os agentes e realizamos seis
-experimentos, com 1\,010 partidas e testes estatísticos. Reproduzimos o resultado
-central: o MCTS vence o Star2.5 em 78\% das partidas, e o RAVE em 80\% (82,9\% e
-81,4\% no artigo), e o Star2.5 só lidera na primeira metade do jogo. Mostramos,
-porém, que a vantagem depende do orçamento por jogada, que o artigo não informa,
-da constante de exploração $C$, cujo efeito varia de 74\% a 24\% de vitórias, e
-do número de simulações por expansão: com o $s=100$ do artigo e 3\,000 simulações
-por jogada, o MCTS perde 48 de 50 partidas. A jogada recomendada varia entre
-execuções, e as diferenças entre MCTS e RAVE não são significativas.
+experimentos, com 1\,010 partidas e testes estatísticos. Reproduzimos
+qualitativamente o resultado central, embora contra um Star2.5 mais raso que o do
+artigo ($d=2$, e não 3) e com mais tempo por jogada para o MCTS: o MCTS vence o
+Star2.5 em 78\% das partidas, e o RAVE em 80\%, contando empate como meia vitória
+(85\% e 82\% no artigo pelo mesmo critério), e o Star2.5 só lidera na primeira
+metade do jogo. Mostramos, porém, que a vantagem depende do orçamento por jogada,
+que o artigo não informa, da constante de exploração $C$, cujo efeito varia de
+74\% a 24\% de vitórias, e do número de simulações por expansão: com o $s=100$ do
+artigo num orçamento de 3\,000 simulações por jogada (só 30 iterações), o MCTS
+perde 48 de 50 partidas. A jogada recomendada varia entre execuções, e as
+diferenças entre MCTS e RAVE não são significativas, nem no artigo nem em nossos
+dados.
 
 \smallskip\noindent\textbf{Palavras-chave:} Monte Carlo Tree Search, UCT, RAVE, *-minimax, Carcassonne, jogos estocásticos.
 \end{abstract}

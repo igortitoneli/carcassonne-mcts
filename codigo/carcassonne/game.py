@@ -87,7 +87,6 @@ class Game:
         g.board = self.board.copy()
         g.frontier = {p: c.copy() for p, c in self.frontier.items()}
         g.parent = self.parent.copy()
-        g.ftype = self.ftype  # só cresce por append; compartilhar exige cuidado
         g.ftype = self.ftype.copy()
         g.open = self.open.copy()
         g.tiles = self.tiles.copy()
@@ -162,7 +161,8 @@ class Game:
             tid = self.tile
         o = ORIENTS[tid][oi]
         board = self.board
-        busy = set()
+        # touch[r] = features locais que se unem à feature vizinha de raiz r
+        touch = {}
         x, y = pos
         for s in range(4):
             dx, dy = DELTA[s]
@@ -173,15 +173,25 @@ class Game:
             s2 = (s + 2) & 3
             lf = o.side_feat[s]
             if lf >= 0:
-                r = self.find(nf[no.side_feat[s2]])
-                if self.m0[r] or self.m1[r]:
-                    busy.add(lf)
+                touch.setdefault(self.find(nf[no.side_feat[s2]]), set()).add(lf)
             for k in (0, 1):
                 lf = o.half_feat[2 * s + k]
-                if lf >= 0 and lf not in busy:
-                    r = self.find(nf[no.half_feat[2 * s2 + 1 - k]])
-                    if self.m0[r] or self.m1[r]:
-                        busy.add(lf)
+                if lf >= 0:
+                    touch.setdefault(self.find(nf[no.half_feat[2 * s2 + 1 - k]]), set()).add(lf)
+        busy = set()
+        for r, lfs in touch.items():
+            if self.m0[r] or self.m1[r]:
+                busy |= lfs
+        # Duas features locais que tocam a mesma raiz viram uma só depois da
+        # colocação (ex.: dois campos da peça ligados pelo tabuleiro); se uma
+        # delas cai numa feature ocupada, a outra também.
+        changed = bool(busy)
+        while changed:
+            changed = False
+            for lfs in touch.values():
+                if lfs & busy and not lfs <= busy:
+                    busy |= lfs
+                    changed = True
         return [i for i in range(len(o.feats)) if i not in busy]
 
     def legal_actions(self):
@@ -206,9 +216,6 @@ class Game:
     def discard(self):
         """Peça sem posição legal: descartada (o jogador saca outra)."""
         self.tile = None
-
-    def is_over(self):
-        return self.remaining == 0 and self.tile is None
 
     # ------------------------------------------------------- colocação
     def _place(self, pos, o, meeple, p):

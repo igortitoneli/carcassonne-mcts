@@ -3,44 +3,61 @@
 \label{sec:discussao}
 
 \subsection{O que se confirma e o que não se confirma}
-Nossa reimplementação, independente e com outro orçamento, confirma a
-conclusão principal do artigo: sem conhecimento de domínio, a busca por
-amostragem até o fim do jogo vence a busca sistemática rasa, com a mesma função
-de avaliação, por margens quase iguais às relatadas (78\% e 80\% contra 82,9\% e
-81,4\%), e o padrão temporal das Figs.~3 e~4 se repete. Isso é uma evidência
-forte, porque nossa implementação difere em detalhes que o artigo não informa
-(nós de acaso, orçamento, $s$).
+\label{sec:confirma}
+Nossa reimplementação, independente e com outro orçamento, confirma,
+qualitativamente, a conclusão principal do artigo: sem conhecimento de domínio e
+com orçamento suficiente, a busca por amostragem até o fim do jogo vence a busca
+sistemática rasa com a mesma função de avaliação, e o padrão temporal das
+Figs.~3 e~4 do artigo original (nossa \cref{fig:traj}) se repete. A proximidade
+das taxas (78\% e 80\% contra 85\% e 82\%, contando empate como meia vitória)
+deve ser lida com cautela: nosso adversário principal é o Star2.5 com $d=2$, e
+não $d=3$, e o MCTS recebeu cerca de 16 vezes mais tempo por jogada. Com tempo
+equivalente, ou contra $d\le3$, a vantagem do MCTS não foi significativa em
+nossas amostras.
 
-Três conclusões do artigo, porém, não se sustentam ou precisam de ressalva.
-Primeiro, a superioridade do vanilla sobre o RAVE: em nossos dados é um empate, e
-no artigo não é significativa. Segundo, a vantagem do MCTS não é uma propriedade
-do método, mas do método \emph{com um orçamento e parâmetros adequados}: com 100
-simulações por jogada, com $C=300$ ou com o $s=100$ do próprio artigo num
-orçamento de 3\,000 simulações, o MCTS \emph{perde} para o mesmo Star2.5
-(\cref{sec:budget,sec:cparam,sec:sims}). A afirmação ``MCTS supera Star2.5'' só
-é completa com o orçamento por jogada, que o artigo não informa. Terceiro, vencer
+Três conclusões do artigo, porém, não têm apoio estatístico ou precisam de
+ressalva. Primeiro, a superioridade do vanilla sobre o RAVE: não é significativa
+nem no artigo nem em nossos dados, cuja amostra também não permite afirmar que os
+dois são equivalentes; com $b=10$, aliás, o RAVE pouco difere do UCT
+(\cref{sec:rave}). Segundo, a vantagem do MCTS não é do método em si, mas do
+método \emph{com um orçamento e parâmetros adequados}: com 100 simulações por jogada, com $C=300$ ou
+com o $s=100$ do próprio artigo num orçamento de 3\,000 simulações, o MCTS
+\emph{perde} para o mesmo Star2.5 (\cref{sec:budget,sec:cparam,sec:sims}). O
+artigo não afirma que o MCTS vence com qualquer orçamento, mas, como não informa o
+orçamento por jogada, a afirmação ``MCTS supera Star2.5'' fica incompleta. Terceiro, vencer
 um Star2.5 sem heurística e com $d\le3$ não diz nada sobre o estado da arte, e
 contra $d=3$ nossa amostra já não basta para uma conclusão (13 a 7, $p=0{,}26$).
 
+\textbf{Solução ótima ou apenas boa?} Apenas boa. O MCTS só converge para a
+jogada ótima com orçamento infinito \orig{§I, §II-B}~\cite{kocsis2006}, e o
+Star2.5 só é exato até a profundidade $d$. Não há referência de jogo ótimo em
+Carcassonne contra a qual medir. O que o artigo mostra, e nós reproduzimos, é uma
+política \emph{melhor que} os oponentes testados (aleatório e Star2.5 sem
+heurística), não uma política ótima. O E6 reforça isso: com orçamentos
+realistas, execuções diferentes nem sequer concordam sobre a melhor jogada.
+
 \subsection{Vantagens e limitações do método}
+\label{sec:vantagens}
 \textbf{Custo computacional.} O custo do MCTS é linear no número de simulações, e
 cada simulação é uma partida inteira. Em nossa implementação, cerca de 300
 simulações por jogada bastaram para empatar com o Star2.5 ($d=2$) e 3\,000 para
-vencê-lo em 87\% das partidas (\cref{sec:budget}), mas o ganho cresce só com o
-logaritmo do orçamento. O artigo precisou de um \textit{cluster} e de cerca de 52
+vencê-lo em cerca de 80\% das partidas (a mesma configuração, rodada em E2, E3 e
+E5 com sequências de peças diferentes, deu 78\%, 87\% e 74\%, oscilação
+compatível com amostras de 50 a 60 partidas; \cref{sec:budget}), mas, acima de
+300 simulações, cada ganho exige multiplicar o orçamento. O artigo precisou de um \textit{cluster} e de cerca de 52
 dias de CPU para 1\,780 partidas; nós, de cerca de 80 horas de CPU, somando os
 processos, para 1\,010 partidas, mais as 1\,200 execuções do E6. A busca sistemática, por outro lado, tem custo exponencial na
-profundidade: o Star2.5 resolve $d=2$ em meio segundo, mas $d=3$ já é inviável em
-parte das jogadas (\cref{sec:impl}), exatamente o que o artigo relata para $d=4$.
+profundidade: o Star2.5 resolve $d=2$ em meio segundo, mas $d=3$ já é inviável, em
+nossa implementação, em parte das jogadas (\cref{sec:impl}), exatamente o que o artigo relata para $d=4$.
 O MCTS tem a vantagem de ser \textit{anytime}: qualquer orçamento produz uma
-jogada, e mais orçamento produz uma jogada melhor.
+jogada, e mais orçamento tende a produzir jogadas melhores.
 
 \textbf{Dependência de parâmetros.} O desempenho depende fortemente de $C$
 (\cref{sec:cparam}) e de $s$ (\cref{sec:sims}), dois parâmetros que o artigo
 fixou sem estudar: $C$ foi herdado de outro trabalho, e $s$ foi calibrado contra
-o agente aleatório. Mostramos que $C$ só tem sentido relativo à escala da
-recompensa (em nossa implementação, $C=3\approx0{,}5\sigma$) e que $s$ só tem
-sentido relativo ao orçamento: o $s=100$ do artigo, com 3\,000 simulações, torna o
+o agente aleatório. Nossos dados mostram que um $C$ grande demais para a
+escala da recompensa ($C=300\approx50\sigma$) prejudica muito o MCTS, embora não
+localizem o ótimo entre 0 e 30, e que $s$ só tem sentido relativo ao orçamento: o $s=100$ do artigo, com 3\,000 simulações, torna o
 MCTS pior que o Star2.5 em 48 de 50 partidas. Como o artigo não informa o
 orçamento por jogada, não é possível saber quão perto do ótimo seus agentes
 estavam, nem se a comparação com o Star2.5 seria estável com outros valores.
@@ -52,20 +69,20 @@ recomendada muda entre execuções com frequência, e a concordância é de só 
 1\,000 simulações (\cref{sec:stab}). No nível das partidas, a variabilidade também
 é grande: o desvio-padrão da diferença de pontos por par de partidas espelhadas
 fica entre 10 e 19 pontos nos experimentos E3 a E5, e intervalos de confiança úteis exigem dezenas de
-partidas por configuração. É por isso que o artigo precisou de 1\,780 partidas, e
-mesmo assim a diferença entre MCTS e RAVE não é significativa.
+partidas por configuração. O próprio artigo usou 1\,780 partidas (1\,200 delas de
+calibração), e mesmo assim a diferença entre MCTS e RAVE não é significativa.
 
 \textbf{Convergência prematura e ótimos locais.} O MCTS não fica ``preso'' como uma
 busca local, porque o termo de exploração do UCT garante que toda jogada seja
-revisitada com frequência $\Omega(\ln n)$, e o método converge ao valor minimax
-com orçamento infinito~\cite{kocsis2006}. Com orçamento finito, porém, o
+revisitada com frequência $\Omega(\ln n)$, e o método converge ao valor expectimax
+(minimax com nós de acaso) com orçamento infinito~\cite{kocsis2006}. Com orçamento finito, porém, o
 análogo da convergência prematura existe e aparece no E4: com $C$ pequeno, a busca
 se concentra cedo na jogada que teve sorte nas primeiras simulações; com $C=0$, o
 desempenho cai de 74\% para 50\%. Há ainda um viés estrutural: a política padrão
 aleatória faz o MCTS estimar o valor de uma jogada \emph{contra um jogo aleatório
 até o fim}, e não contra um adversário competente. Jogadas que só se pagam se o
 adversário errar podem ser superestimadas, e essa é uma forma de ótimo local que
-mais simulações não corrigem.
+mais simulações, com orçamentos realistas, não corrigem.
 
 \textbf{Necessidade de muitas execuções.} Para afirmar que um agente é melhor que
 outro é preciso jogar muitas partidas, e para afirmar algo sobre uma jogada é
@@ -84,11 +101,12 @@ do agente, pioram as duas coisas. O Star2.5 escala pior, pois cada nível de
 profundidade multiplica o custo por cerca de $40\times24$.
 
 \subsection{Se fôssemos resolver o problema}
+\label{sec:faria}
 Escolheríamos o MCTS. Carcassonne tem alto fator de ramificação, sorteios,
 pontuação enganosa e nenhuma heurística consolidada para estratégias de longo
 prazo, como os campos; o MCTS não exige heurística, é \textit{anytime} e avalia
 pelas consequências até o fim do jogo, enquanto a busca sistemática esbarra na
-explosão combinatória já em $d=3$. Mas faríamos diferente do artigo:
+explosão combinatória já em $d=3$ (em nossa implementação). Mas faríamos diferente do artigo:
 (i) fixar e reportar o orçamento por jogada, em simulações, para todos os agentes;
 (ii) calibrar $C$ em relação à escala da recompensa, ou normalizá-la, e calibrar
 $C$ e $s$ contra oponentes melhores que o aleatório;
@@ -104,26 +122,70 @@ representatividade das simulações e reduziriam a variância;
 \label{sec:conclusao}
 Reconstruímos o problema, o espaço de busca e a aplicação do MCTS em Carcassonne
 feita por Ameneyro, Galván e Kuri-Morales e, com uma reimplementação independente
-do jogo e dos agentes, reproduzimos seus resultados centrais: sem conhecimento de
-domínio, o MCTS e o MCTS-RAVE vencem o Star2.5 em cerca de 80\% das partidas, e o
-Star2.5 só lidera na primeira metade do jogo. O caso ilustra bem a vantagem da
+do jogo e dos agentes, reproduzimos qualitativamente seu resultado central: sem conhecimento de
+domínio e com orçamento suficiente, o MCTS e o MCTS-RAVE vencem em cerca de 80\%
+das partidas um Star2.5 com $d=2$, mais raso que o do artigo, e o Star2.5 só
+lidera na primeira metade do jogo. O caso ilustra bem a vantagem da
 busca por amostragem sobre a sistemática num jogo estocástico e enganoso: o
 MCTS examina menos alternativas, mas até o fim do jogo, enquanto o Star2.5,
-exato até a profundidade 2, não ganha nada em relação a um agente guloso, e a
-profundidade 3 já é inviável.
+exato só até a profundidade 2, não superou um agente guloso contra o adversário
+aleatório, e a profundidade 3 mostrou-se inviável em nossa implementação em
+Python (o artigo a usou, mas com dezenas de minutos por partida).
 
 Os experimentos adicionais mostram, porém, que essa vantagem é condicional.
 Ela depende do orçamento (o MCTS perde com 100 simulações por jogada e só
 empata com 300), da constante $C$ em relação à escala da recompensa (de 74\% para
 24\% de vitórias entre $C=3$ e $C=300$) e do número de simulações por expansão
-(com o $s=100$ do artigo e 3\,000 simulações, perde 48 de 50 partidas). Além
+(com o $s=100$ do artigo num orçamento de 3\,000 simulações, perde 48 de 50
+partidas). Além
 disso, a decisão do MCTS é ruidosa: mesmo com 10\,000 simulações, 18\% das
-execuções escolhem outra jogada. Por fim, duas conclusões secundárias do artigo
-não se sustentam: as diferenças entre MCTS e MCTS-RAVE, contra o aleatório ou no
-confronto direto, não são estatisticamente significativas.
+execuções escolhem outra jogada, ainda que às vezes de valor equivalente. Por fim, duas conclusões secundárias do artigo
+não têm apoio estatístico: as diferenças entre MCTS e MCTS-RAVE, contra o
+aleatório ou no confronto direto, não são significativas nem nos dados do artigo
+nem nos nossos.
 
 Em resumo, o método é adequado ao problema, e o escolheríamos, mas a afirmação
 ``MCTS é melhor que Star2.5'' só é completa quando acompanhada do orçamento por
 jogada, dos parâmetros calibrados e de testes estatísticos, três coisas que
 faltam no artigo original. O código, os dados e os scripts deste trabalho estão
 disponíveis em \url{https://github.com/igortitoneli/carcassonne-mcts}.
+
+% ---------------------------------------------------------------------------
+\section*{Apêndice: onde cada pergunta do enunciado é respondida}
+{\footnotesize
+\setlength{\tabcolsep}{3pt}
+\noindent\begin{tabular}{@{}lp{5.1cm}p{2.3cm}@{}}
+\toprule
+& Pergunta & Onde \\
+\midrule
+A1 & Qual era o problema? & \S\ref{sec:jogo}, \S\ref{sec:formulacao} \\
+A2 & Qual era o espaço de busca? & \S\ref{sec:formulacao}, \cref{fig:branching} \\
+A3 & Como a técnica explorou esse espaço? & \S\ref{sec:mcts}--\ref{sec:paradigmas}, \cref{alg:mcts} \\
+A4 & O que representa uma solução? & \S\ref{sec:solucao} \\
+A5 & O que significa uma solução ser melhor que outra? & \S\ref{sec:solucao} \\
+A6 & Qual é a função objetivo/fitness/custo utilizada? & \S\ref{sec:solucao}, \cref{eq:reward} \\
+\midrule
+B1 & Qual método de busca foi utilizado? & \S\ref{sec:intro}, \S\ref{sec:tecnicas} \\
+B2 & Por que os autores escolheram esse método? & \S\ref{sec:aplicacao} \\
+B3 & Como o algoritmo gera novas soluções? & \S\ref{sec:mcts}, \cref{alg:mcts} \\
+B4 & Como avalia uma solução? & \S\ref{sec:mcts}, \cref{tab:paradigmas} \\
+B5 & Como decide quais soluções continuar explorando? & \S\ref{sec:mcts}, \S\ref{sec:rave} \\
+B6 & Quais parâmetros são importantes? & \cref{tab:params}, \S\ref{sec:cparam}, \S\ref{sec:sims} \\
+\midrule
+C1 & Qual solução foi encontrada? & \S\ref{sec:solucao}, \S\ref{sec:resorig} \\
+C2 & Qual foi o valor da função objetivo? & \cref{tab:original} \\
+C3 & Quanto tempo levou? & \S\ref{sec:aplicacao}, \S\ref{sec:budget} \\
+C4 & Quantas iterações? & \cref{tab:params}, \S\ref{sec:lacunas} \\
+C5 & O artigo comparou com outros métodos? & \S\ref{sec:resorig} \\
+C6 & Qual método teve melhor resultado? & \S\ref{sec:resorig} \\
+C7 & A diferença foi estatisticamente/experimentalmente relevante? & \S\ref{sec:lacunas}, \S\ref{sec:e2} \\
+C8 & O método encontrou a solução ótima ou apenas uma solução boa? & \S\ref{sec:confirma} \\
+C9 & A solução encontrada foi realmente boa na visão de vocês? & \S\ref{sec:confirma}, \S\ref{sec:conclusao} \\
+C10 & Se você fosse responsável por resolver esse problema, escolheria o mesmo método utilizado pelos autores? Por quê? & \S\ref{sec:faria} \\
+\midrule
+D1 & Seleção, expansão e simulação (e retropropagação) & \S\ref{sec:mcts}, \cref{alg:mcts} \\
+D2 & Busca sistemática em árvore \texttimes{} busca por amostragem & \S\ref{sec:paradigmas}, \S\ref{sec:vantagens} \\
+D3 & Como o algoritmo equilibra exploração e explotação? & \S\ref{sec:mcts}, \S\ref{sec:rave}, \S\ref{sec:cparam} \\
+D4 & A amostragem aleatória foi representativa e computacionalmente viável? & \S\ref{sec:budget}, \S\ref{sec:sims}, \S\ref{sec:vantagens} \\
+\bottomrule
+\end{tabular}\par}

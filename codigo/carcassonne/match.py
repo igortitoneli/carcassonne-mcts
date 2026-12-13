@@ -30,7 +30,9 @@ def play_game(agents, deck, trace=False):
         times[p] += time.perf_counter() - t0
         st = getattr(agents[p], "last_stats", None)
         if st:
-            iters[p].append(st.get("iters", 0))
+            it = st.get("iters", 0)
+            if it is not None:  # None = jogada forçada (sem busca)
+                iters[p].append(it)
             if "full_depth" in st:
                 full[p].append(st["full_depth"])
         g.play(a)

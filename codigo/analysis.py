@@ -101,12 +101,25 @@ def per_move(rows, key):
     return np.mean([r[key] / max(1, r["turns"] / 2) for r in rows])
 
 
-def pairs(rows):
-    """Diferença de recompensa de A somada nas duas partidas de cada baralho."""
+def pairs_by_deck(rows):
+    """{baralho: diferença de recompensa de A, média das duas partidas do baralho}."""
     by = defaultdict(dict)
     for r in rows:
         by[r["deck_seed"]][r["swap"]] = r["reward_a"]
-    return np.array([v[False] + v[True] for v in by.values() if len(v) == 2]) / 2
+    return {d: (v[False] + v[True]) / 2 for d, v in by.items() if len(v) == 2}
+
+
+def pairs(rows):
+    """Diferença de recompensa de A somada nas duas partidas de cada baralho."""
+    return np.array(list(pairs_by_deck(rows).values()))
+
+
+def friedman_p(rows, groups):
+    """Teste de Friedman entre os níveis (groups), em blocos por baralho: todos os
+    níveis de um experimento usam os mesmos baralhos e sementes (delineamento em blocos)."""
+    cols = [pairs_by_deck([r for r in rows if r["group"] == g]) for g in groups]
+    decks = sorted(set.intersection(*(set(c) for c in cols)))
+    return float(stats.friedmanchisquare(*([c[d] for d in decks] for c in cols)).pvalue)
 
 
 def mean_ci(x):
@@ -293,6 +306,7 @@ def fig_budget():
                          for x, w, a, b, r, c, t in zip(xs, wr, lo, hi, rew, rci, tm)}
     star_t = np.mean([per_move([r], "time_b") for r in rows])
     SUMMARY["budget_star_time"] = float(star_t)
+    SUMMARY["budget_friedman_p"] = friedman_p(rows, [f"budget={int(x)}" for x in xs])
 
 
 # ------------------------------------------------------------- parâmetro C
@@ -321,9 +335,8 @@ def fig_cparam():
     SUMMARY["cparam"] = {float(x): {"winrate": float(w), "lo": float(a), "hi": float(b), "reward": float(r),
                                     "reward_ci": float(c)}
                          for x, w, a, b, r, c in zip(xs, wr, lo, hi, rew, rci)}
-    # Kruskal-Wallis entre os valores de C (diferença pareada por baralho)
-    groups = [pairs([r for r in rows if r["group"] == f"C={c:g}"]) for c in cs]
-    SUMMARY["cparam_kruskal_p"] = float(stats.kruskal(*groups).pvalue)
+    # Friedman entre os valores de C (diferença pareada por baralho, blocos = baralhos)
+    SUMMARY["cparam_friedman_p"] = friedman_p(rows, [f"C={c:g}" for c in cs])
 
 
 # -------------------------------------------------------------- s por expansão
@@ -343,8 +356,7 @@ def table_sims():
                   "time_move": per_move(rs, "time_a")}
         lines.append(f"$s={s}$ & {fmt(it,0)} & {w}/{l_}/{d} & ${fmt(m)} \\pm {fmt(h)}$ \\\\")
     SUMMARY["sims"] = out
-    groups = [pairs([r for r in rows if r["group"] == f"s={s}"]) for s in ss]
-    SUMMARY["sims_kruskal_p"] = float(stats.kruskal(*groups).pvalue)
+    SUMMARY["sims_friedman_p"] = friedman_p(rows, [f"s={s}" for s in ss])
     with open(os.path.join(TABS, "sims.tex"), "w") as f:
         f.write("\n".join(lines) + "\n")
 
